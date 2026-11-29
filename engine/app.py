@@ -1797,6 +1797,17 @@ class H(BaseHTTPRequestHandler):
             # For edit requests the first 4 bytes encode the length of UTF-8 JSON
             # metadata. This avoids HTTP header limits for large edit sets.
             max_meta = 1024 * 1024
+            if path == '/api/offline/compare':
+                if not 6 <= n <= 2 * offline_save.MAX_SIZE + 4:
+                    return self._reject_post(413, 'invalid_size')
+                size, = struct.unpack('<I', self.rfile.read(4))
+                if not 0 < size <= offline_save.MAX_SIZE or not 0 < n-4-size <= offline_save.MAX_SIZE:
+                    return self._reject_post(400, 'invalid_size')
+                before = self.rfile.read(size)
+                after = self.rfile.read(n-4-size)
+                if len(before) != size or len(after) != n-4-size:
+                    raise ValueError('incomplete file')
+                return self._send(200, offline_save.compare_files(before, after, section=self.headers.get('X-ViceHex-Section') or None))
             if not 0 < n <= offline_save.MAX_SIZE + (max_meta + 4 if path.endswith('/edit') else 0):
                 return self._send(413, {'error': 'invalid_size'})
             if path.endswith('/edit'):
@@ -1813,11 +1824,13 @@ class H(BaseHTTPRequestHandler):
             data = self.rfile.read(n)
             if len(data) != n:
                 raise ValueError('incomplete file')
+            if path == '/api/offline/probe':
+                return self._send(200, offline_save.probe(data))
             if path == '/api/offline/inspect':
                 return self._send(200, offline_save.inspect(data))
             out, report = offline_save.edit(data, edits, output_format=target)
             return self._send(200, {'output': base64.b64encode(out).decode('ascii'), 'report': report})
-        except (ValueError, money.SaveError, OSError, struct.error) as e:
+        except (ValueError, money.SaveError, OSError, struct.error, zipfile.BadZipFile, RecursionError) as e:
             return self._send(400, {'error': 'offline_invalid', 'detail': str(e)})
         except Exception:
             return self._send(500, {'error': 'offline_failed'})
@@ -1844,7 +1857,7 @@ class H(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(15)
             path = self.path.split('?')[0]
-            if path in ('/api/offline/inspect', '/api/offline/edit'):
+            if path in ('/api/offline/inspect', '/api/offline/edit', '/api/offline/probe', '/api/offline/compare'):
                 return self._offline_post(path)
             if OFFLINE_ONLY and path == '/api/offline/import':
                 if self.headers.get('Content-Type') != 'application/octet-stream':

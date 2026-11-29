@@ -138,6 +138,22 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(report["uncompressedBytes"], 4)
         self.assertFalse(report["editable"])
 
+    def test_read_only_compare(self):
+        original = fixture()
+        changed, _ = offline.edit(original, {"ammo": [ammo_edit()]})
+        report = offline.compare_files(original, changed)
+        self.assertEqual(report["inputFormats"], ["JSAV", "JSAV"])
+        self.assertEqual(report["inputSha256"], [offline.sha(original), offline.sha(changed)])
+        self.assertTrue(report["changedSections"])
+        self.assertIsNone(report["scriptLaw"]["identical"])
+        self.assertEqual(offline.compare_files(original, original)["changedSections"], [])
+        self.assertEqual(offline.compare_files(original, changed, section="138c815f")["changedSections"], [])
+        self.assertTrue(offline.compare_files(asav(original), changed, provider=FakeCodec())["changedSections"])
+        with self.assertRaises(ValueError):
+            offline.compare_files(original, changed, section="invalid")
+        with self.assertRaises(ValueError):
+            offline.compare_files(original, b"not a save")
+
     def test_codec_pin(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "not_codec.py"
@@ -286,6 +302,21 @@ class OfflineHttpTests(unittest.TestCase):
             post("/api/offline/remove", {"file":first})
             self.assertEqual(self.request("/api/offline/export?file=" + first)[0], 404)
             self.assertEqual(len(json.loads(self.request("/api/state")[1])["slots"]), 1)
+
+    def test_compare_and_probe_api(self):
+        original = fixture()
+        changed, _ = offline.edit(original, {"ammo":[ammo_edit()]})
+        body = struct.pack("<I", len(original)) + original + changed
+        code, result = self.request("/api/offline/compare", body)
+        self.assertEqual(code, 200, result)
+        self.assertTrue(json.loads(result)["changedSections"])
+        self.assertEqual(self.request("/api/offline/compare", body, {"X-ViceHex-Section":"bad"})[0], 400)
+        self.assertEqual(self.request("/api/offline/compare", struct.pack("<I", 999999) + b"ab")[0], 400)
+        self.assertEqual(self.request("/api/offline/compare", body, {"Origin":"https://evil.example"})[0], 403)
+        code, result = self.request("/api/offline/probe", original)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(result)["format"], "JSAV")
+        self.assertEqual(self.request("/api/offline/probe", b"PKbroken")[0], 400)
 
     def test_reject_bad_requests(self):
         self.assertEqual(self.request("/api/offline/inspect", fixture(), {"Origin":"https://evil.example"})[0], 403)
