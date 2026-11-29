@@ -54,7 +54,7 @@ Falls ViceHex hilfreich ist, unterstütze das Projekt mit einem GitHub-Stern ode
 
 ## Lizenz
 
-Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
+Based on Save Garage by NotHGM. [Vollständige Quellenangabe](CREDITS.md#vicehex).
 
 Save Garage © 2026 NotHGM. ViceHex ist eine modifizierte, nicht offizielle Version von Save Garage und wird nicht von NotHGM entwickelt, geprüft oder unterstützt. Änderungen durch ViceHex am 29.11.2026. [Änderungshinweise](docs/MODIFICATIONS.md).
 

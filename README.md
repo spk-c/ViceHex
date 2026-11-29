@@ -165,7 +165,7 @@ Please use synthetic test fixtures and never upload personal saves or credential
 
 ## License and credits
 
-Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
+Based on Save Garage by NotHGM. See [full attribution](CREDITS.md#vicehex).
 
 Save Garage © 2026 NotHGM. ViceHex is a modified version of Save Garage, not the official Save Garage, and is not made, checked or supported by NotHGM. Modified by ViceHex on 2026-11-29. See [modification notices](docs/MODIFICATIONS.md).
 
