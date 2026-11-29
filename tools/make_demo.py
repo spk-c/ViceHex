@@ -28,15 +28,19 @@ const levels = {characters:['lucia','jason'].map(key=>({key,levels:{muscle:{valu
 const realFetch=window.fetch;
 window.fetch=async (url,opts)=>{
  const path=String(url);
- if(path.startsWith('/api/')) return new Response(JSON.stringify(path.startsWith('/api/state')?state:path.startsWith('/api/world')?{levels}:path.startsWith('/api/slot')?ammoDetail:{}),{headers:{'Content-Type':'application/json'}});
+ if(path.startsWith('/api/')) return new Response(JSON.stringify(path.startsWith('/api/state')?state:path.startsWith('/api/world')?{levels,clock:{hour:12,minute:0,day:1,month:1,year:1970},health:100,healthMax:250,armour:0,armourMax:0,advanced:{position:{character:'lucia',ped:[100,200,5],spawn:[101,200,5],editable:true},heat:{factionEntries:0,lawRequests:1,lawNonzero:0}}}:path.startsWith('/api/slot')?ammoDetail:{}),{headers:{'Content-Type':'application/json'}});
  return realFetch(url,opts);
 };
 window.addEventListener('DOMContentLoaded',()=>{
  const badge=document.createElement('div');badge.textContent='DEMO - SYNTHETIC DATA - NO CONSOLE CONNECTED';
  badge.style='background:#253832;color:#b8e4d7;border-bottom:1px solid #49635b;text-align:center;padding:6px 12px;font:600 11px/1.3 Arial';document.body.prepend(badge);
- if(phase>0)setTimeout(()=>document.querySelector(profile==='appearance'?'[data-tab="appearance"]':profile.startsWith('vehicle')?'[data-tab="vehicles"]':profile==='missing-ammo'?'[data-tab="ammo"]':'[data-tab="money"]')?.click(),500);
+ if(phase>0)setTimeout(()=>document.querySelector(profile==='world-position'?'[data-tab="world"]':profile==='appearance'?'[data-tab="appearance"]':profile.startsWith('vehicle')?'[data-tab="vehicles"]':profile==='missing-ammo'?'[data-tab="ammo"]':'[data-tab="money"]')?.click(),500);
  if(phase>1)setTimeout(()=>{
-   if(profile==='appearance'){
+   if(profile==='world-position'){
+     const input=document.querySelector('[data-position-axis="0"]');
+     if(input){input.value='500';input.dispatchEvent(new Event('input',{bubbles:true}));}
+     document.querySelector('[data-act="review"]')?.click();
+   }else if(profile==='appearance'){
      document.querySelector('[data-clean-character="lucia"]')?.click();
      document.querySelector('[data-act="review"]')?.click();
    }else if(profile.startsWith('vehicle')){

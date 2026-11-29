@@ -382,6 +382,10 @@ def apply(b, edits):
         except (world.WorldError, KeyError, ValueError, TypeError) as e:
             raise SaveError(str(e) if isinstance(e, world.WorldError) else 'bad_request') from e
         log += wlog
+        if w.get('position') is not None:
+            import world_position
+            b, poslog = world_position.apply(b, w['position'])
+            log += poslog
         # the characters (attributes, criminal profile, relationship, vest), their levels and capacity bars, and the map
         for mod, choice in ((player, {k: w[k] for k in player.KEYS if w.get(k) is not None}), (levels, w.get('levels')),
                             (growth, w.get('growth')), (fog, w.get('fog'))):

@@ -1,0 +1,9 @@
+# World position and heat research (2026-11-29)
+
+Nine distinct local decrypted saves contain PlayerPed.Position (section e528fe31) and ScriptInitialSpawn.InitialSpawnSaveData.LastSavePosition (section ec2a7ce9). Both character hashes match after normalizing signed 32-bit values. The position vectors are identical in two files, close in six and far apart in one. A position difference is not inherently corruption; the editor conservatively refuses differences above three game units.
+
+The experimental World / Save position editor changes both positions by the same translation, preserving their relative offset. It requires recognized character IDs, the observed boolean flag profile, an empty carried-prop record, finite bounded coordinates, and matching original values. The ±20,000 bound is a defensive numeric limit, not a verified map boundary. It cannot verify safe ground, missions, interiors, or loading. Use only a disposable free-roam save and a known ground position from another save. It changes saved coordinates, not live gameplay. Cross-save copy excludes the position edit. No other world state is altered by this operation.
+
+All nine positions were read; eight were eligible and successfully translated by one unit in memory. All unrelated sections remained byte-identical. No original save was changed. No console/emulator loading test has been performed.
+
+Factions (fdc1a7e8) has a named EntityHeat array. ScriptLaw (138c815f) has HeatRequestSaveData with Key and ThresholdId hashes. All nine samples have zero faction heat entries and one all-zero law request. These are counts of stored records, not a wanted-level meter. The read-only World view displays these counts without guessing heat values. No gang heat reset, police immunity or permanent Never Wanted edit is offered. A controlled before/after encounter and cooldown comparison is needed to establish active heat semantics.

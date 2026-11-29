@@ -146,6 +146,9 @@ def translate(src, dst, edits):
            'stats': _stats(src, dst, edits.get('stats'), skipped)}
     if edits.get('world'):
         out['world'] = copy.deepcopy(edits['world'])
+        if 'position' in out['world']:
+            del out['world']['position']
+            skipped.append({'part':'world','label':'Experimental save position','why':'raw'})
     if edits.get('completion'):
         out['completion'] = copy.deepcopy(edits['completion'])
     g = _guns(dst, edits.get('guns'), skipped)

@@ -40,7 +40,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] Verify save/reload persistence and additional vehicle models on PS5; identify paint, tuning and model-specific references.
 - [x] Character appearance: saved outfit/kit inspection and experimental dirt/sweat reset (18 decoded character occurrences verified in memory).
 - [ ] Validate cleaning in-game and establish outfit switching, hairstyle, makeup and garment ownership recipes from controlled before/after saves.
-- [ ] World editor: validate spawn coordinates and gang-heat state across save/reload.
+- [x] Experimental paired spawn-position relocation and read-only faction/law heat counts (eight decoded save round trips in memory).
+- [ ] Validate loading at known safe coordinates and collect nonzero heat samples before enabling heat changes.
 
 ## Next: reliability
 

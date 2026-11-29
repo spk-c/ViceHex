@@ -102,6 +102,7 @@
     save_cheats_layout: 'This save’s cheat lists don’t look the way ViceHex expects, so they are left alone.',
     save_vehicle_layout: 'The vehicle record layout could not be validated. No vehicle changes were made.',
     save_appearance_layout: 'The saved appearance layout could not be validated.',
+    save_position_layout: 'The saved position structure could not be validated.',
     save_read_only: 'That part of the save is read-only.',
     save_empty_account_profile: 'Fill the existing empty bank account on its own. This experimental edit does not create bank upgrades.',
     save_stash_profile: 'Edit the existing bed stash on its own. Other money edits are disabled for this experimental profile.',
@@ -1638,7 +1639,28 @@
           <div class="inputs">${d.armour === 'full' ? '<span class="note">Will be filled. Save edits to apply it.</span> <button class="btn small" data-act="world-undo" data-what="armour">Undo</button>'
             : `<button class="btn small" data-act="world-fill" data-what="armour" ${w.armour >= w.armourMax ? 'disabled' : ''}>${w.armour >= w.armourMax ? 'Already full' : 'Fill armour'}</button>`}</div></div>
       </div>
-      ${mapGroup(s)}${characterGroups(s)}`;
+      ${advancedWorld(s)}${mapGroup(s)}${characterGroups(s)}`;
+  }
+
+  function advancedWorld(s) {
+    const report=S.world[s.file]?.advanced, p=report?.position, heat=report?.heat || {};
+    const target=draftOf(s.file).world.position?.target || p?.spawn;
+    return `<div class="group"><div class="section-head"><h3>Save position</h3>${riskTag('experimental')}<p>Change the stored spawn coordinates and move the paired player position by the same offset. This is not a live teleport. Only use known safe ground coordinates in a disposable free-roam save. Terrain, missions and in-game loading are not verified.</p></div>
+      ${p ? `<div class="note">Character: ${esc(p.character || 'unknown')} · Player: ${esc(p.ped.join(', '))} · Spawn: ${esc(p.spawn.join(', '))}</div>
+        ${p.editable ? `<div class="appearance-values">${['X','Y','Z'].map((axis,i)=>`<label class="cell"><span>${axis}</span><input type="number" step="any" min="-20000" max="20000" data-position-axis="${i}" value="${esc(target[i])}" ${running()?'disabled':''}></label>`).join('')}</div><p class="note">Coordinates are game-world units, not geographic locations. Use a known location from a separate save.</p>` : '<div class="callout">Position editing unavailable: saved character, flags, carried prop or position agreement did not pass validation.</div>'}` : '<div class="callout">No supported saved position found.</div>'}
+      <div class="section-head"><h3>Gang and law state (read-only)</h3><p>Stored heat records, not a wanted-level meter. No reset or permanent immunity is claimed.</p></div><div class="appearance-values">${[['Faction heat entries',heat.factionEntries],['Law request records',heat.lawRequests],['Nonzero law requests',heat.lawNonzero]].map(([label,v])=>`<div><span class="note">${label}</span><strong>${v == null ? '–' : nf.format(v)}</strong></div>`).join('')}</div></div>`;
+  }
+  function onPosition(el) {
+    const s=slotOf(S.slot), p=s && S.world[s.file]?.advanced?.position;
+    if(!p?.editable)return;
+    const d=draftOf(s.file).world;
+    const inputs=[...document.querySelectorAll('[data-position-axis]')];
+    const target=inputs.map(x=>Number(x.value));
+    const valid=inputs.length===3 && inputs.every(x=>x.value.trim()!=='' && Number.isFinite(Number(x.value)) && Math.abs(Number(x.value))<=20000);
+    inputs.forEach(x=>x.setAttribute('aria-invalid',String(!valid)));
+    if(!valid || target.every((x,i)=>x===p.spawn[i]))delete d.position;
+    else d.position={character:p.character,ped:p.ped,spawn:p.spawn,target};
+    renderPending();renderCounts();
   }
 
   // a World field with its own risk label; help is plain text
@@ -2256,7 +2278,7 @@
     if (!n && !s.modified) { hideBar(true); return; }
     const w = d.world || {}, now = S.world[s.file], P = now?.player, F = now?.fog;
     const who = k => P?.characters?.find(x => x.key === k);
-    const worldList = [w.time && {label: 'Time of day', value: now ? `${two(now.clock.hour)}:${two(now.clock.minute)}` : '', newValue: `${two(w.time.hour)}:${two(w.time.minute)}`},
+    const worldList = [w.position && {label:'Experimental save position',value:w.position.spawn.join(', '),newValue:w.position.target.join(', ')}, w.time && {label: 'Time of day', value: now ? `${two(now.clock.hour)}:${two(now.clock.minute)}` : '', newValue: `${two(w.time.hour)}:${two(w.time.minute)}`},
       w.health != null && {label: 'Health', value: now ? now.health : '', newValue: w.health},
       w.armour && {label: 'Armour', value: now ? now.armour : '', newValue: 'full'},
       w.fog && {label: 'Map regions uncovered', value: F ? F.regions : '', newValue: F ? F.regions + F.missing : 'all known'},
@@ -2796,6 +2818,7 @@
     const el = e.target;
     if (el.dataset.edit && el.type !== 'checkbox') onEdit(el);
     if (el.dataset.world) onWorld(el);
+    if (el.dataset.positionAxis !== undefined) onPosition(el);
     if (el.dataset.plate !== undefined) onPlate(el);
     if (el.dataset.raw && el.type !== 'checkbox') onRaw(el);
     if (el.dataset.find === 'q') {
