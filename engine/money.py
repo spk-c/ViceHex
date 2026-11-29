@@ -333,6 +333,10 @@ def scan(b):
         info['savings'] = {'entry': l[K_ENTRY], 'amount': l[K_DELTA], 'balance': l[K_BALANCE]}
     except Exception:
         pass
+    import stash
+    stash.annotate(inv_txt, info)
+    import emptybank
+    emptybank.annotate(inv_txt, info)
     return info
 
 
@@ -587,10 +591,69 @@ def patch(b, changes):
     def stat(si, old, new):
         secs[i_stat] = _set(secs[i_stat], _stat_span(secs[i_stat]), si, old, new)
 
+    seen = set()
     for ch in changes:
+        if not isinstance(ch, dict):
+            raise SaveError('bad_request')
         it = next((x for x in info['items'] if same_item(x, ch)), None)
         if not it or it['value'] != ch['value']:
             raise SaveError('stale_item')
+        key = (it['inv'], it['idx'])
+        if key in seen:
+            raise SaveError('bad_request')
+        seen.add(key)
+        if it.get('readOnly') or it['kind'] == 'other':
+            raise SaveError('read_only')
+        if it['kind'] == 'stash':
+            if len(changes) != 1 or ch.get('stacks') or ch.get('repair'):
+                raise SaveError('stash_profile')
+            nv = ch.get('newValue')
+            if type(nv) is not int:
+                raise SaveError('bad_value')
+            if not 0 <= nv <= it['max']:
+                raise SaveError('out_of_range')
+            old = it['value']
+            if nv == old:
+                return b, []
+            for si in info['stashMirrors']:
+                new = info['stats'][si] + nv - old
+                if not 0 <= new <= 2147483647:
+                    raise SaveError('out_of_range')
+                stat(si, info['stats'][si], new)
+            secs[i_inv] = _set(secs[i_inv], _qty_span(secs[i_inv], it['inv']), it['idx'], old, nv)
+            result = _rebuild(head, ents, secs, gaps, tail, len(b))
+            after = scan(result)
+            updated = next((x for x in after['items'] if same_item(x, ch)), None)
+            if not updated or updated['kind'] != 'stash' or updated['value'] != nv or updated.get('readOnly'):
+                raise SaveError('verify_failed')
+            return result, [{'what': 'inventory', 'kind': 'stash', 'from': old, 'to': nv}]
+        if it.get('emptyAccount'):
+            if len(changes) != 1 or ch.get('stacks') or ch.get('repair'):
+                raise SaveError('empty_account_profile')
+            nv = ch.get('newValue')
+            if type(nv) is not int:
+                raise SaveError('bad_value')
+            if not 0 <= nv <= it['max']:
+                raise SaveError('out_of_range')
+            if nv == 0:
+                return b, []
+            secs[i_inv] = _set_account(secs[i_inv], it['inv'], 'bank', nv)
+            for si in info['emptyBankMirrors']:
+                old_stat = info['stats'][si]
+                if old_stat + nv > 2147483647:
+                    raise SaveError('out_of_range')
+                stat(si, old_stat, old_stat + nv)
+            led = info['ledger_last']
+            i_led = _sec(ents, SEC_LEDGER)
+            if not -2147483648 <= led['amount'] + nv <= 2147483647:
+                raise SaveError('out_of_range')
+            secs[i_led] = _ledger_set(secs[i_led], LEDGER_CHECKING, led['entry'], led['amount'], 0, led['amount'] + nv, nv)
+            result = _rebuild(head, ents, secs, gaps, tail, len(b))
+            after = scan(result)
+            updated = [x for x in after['items'] if x['kind'] == 'bank' and x['inv'] == it['inv']]
+            if len(updated) != 1 or updated[0]['value'] != nv or updated[0].get('emptyAccount') or after['ledger_last']['balance'] != nv:
+                raise SaveError('verify_failed')
+            return result, [{'what': 'inventory', 'kind': 'bank', 'from': 0, 'to': nv}]
         stacks, repair = ch.get('stacks', False), ch.get('repair', False)
         if not isinstance(stacks, bool) or not isinstance(repair, bool) or (repair and it['kind'] != 'bank'):
             raise SaveError('bad_request')
