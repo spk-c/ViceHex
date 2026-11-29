@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.37.0 (preview)
+
+- Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
+- Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
+- Replace JSON string matching with a linear scanner and restrict browser download URLs.
+- Real PS5 ASAV restore and Android compatibility remain unverified.
 
 - Add experimental missing ammunition for pistol, revolver, SMG and shotgun when the other protagonist has a corroborated registered ammo row and the receiving protagonist owns a matching weapon.
 - Keep missing ammo separate from refill-all and cross-save copy; verify every original inventory row and registration after insertion.

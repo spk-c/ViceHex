@@ -9,7 +9,6 @@ of one value and leave everything else as it was. Paths are lists of object keys
 import re
 
 _WS = re.compile(rb'[ \t\r\n]*')
-_STR = re.compile(rb'"(?:[^"\\]|\\.)*"')
 _NUM = re.compile(rb'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?')
 _LIT = re.compile(rb'true|false|null')
 
@@ -22,12 +21,30 @@ def _ws(txt, i):
     return _WS.match(txt, i).end()
 
 
+def _string_end(txt, i):
+    """Scan JSON strings in linear time, with no regex backtracking."""
+    if txt[i:i + 1] != b'"':
+        raise PathError('bad_json')
+    i += 1
+    while i < len(txt):
+        c = txt[i]
+        if c == 34:                    # closing quote
+            return i + 1
+        if c == 92:                    # escape, including escaped quotes
+            i += 2
+        elif c < 32:
+            raise PathError('bad_json')
+        else:
+            i += 1
+    raise PathError('bad_json')
+
+
 def skip(txt, i):
     """Index just after the JSON value that starts at i (leading whitespace allowed)."""
     i = _ws(txt, i)
     c = txt[i:i + 1]
     if c == b'"':
-        return _STR.match(txt, i).end()
+        return _string_end(txt, i)
     if c in (b'{', b'['):
         close = b'}' if c == b'{' else b']'
         i = _ws(txt, i + 1)
@@ -35,7 +52,7 @@ def skip(txt, i):
             return i + 1
         while True:
             if c == b'{':
-                i = _STR.match(txt, _ws(txt, i)).end()
+                i = _string_end(txt, _ws(txt, i))
                 i = _ws(txt, i)
                 if txt[i:i + 1] != b':':
                     raise PathError('bad_json')
@@ -67,9 +84,13 @@ def _children(txt, i):
         return
     while True:
         if c == b'{':
-            m = _STR.match(txt, _ws(txt, i))
-            key = m.group(0)[1:-1].decode('utf-8')
-            i = _ws(txt, m.end()) + 1
+            start = _ws(txt, i)
+            end = _string_end(txt, start)
+            key = txt[start + 1:end - 1].decode('utf-8')
+            i = _ws(txt, end)
+            if txt[i:i + 1] != b':':
+                raise PathError('bad_json')
+            i += 1
         else:
             key = n
         start = _ws(txt, i)
