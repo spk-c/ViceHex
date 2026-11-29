@@ -158,6 +158,8 @@ def translate(src, dst, edits):
         skipped.append({'part': 'raw', 'label': _label(c, 'Save data'), 'why': 'raw'})
     for c in edits.get('inventoryItems') or []:
         skipped.append({'part':'inventoryItems','label':_label(c,'Inventory item'),'why':'raw'})
+    for c in edits.get('weaponCustom') or []:
+        skipped.append({'part':'weaponCustom','label':_label(c,'Weapon component'),'why':'raw'})
     for c in edits.get('wardrobe') or []:
         skipped.append({'part':'wardrobe','label':_label(c,'Outfit variant'),'why':'raw'})
     for c in edits.get('appearance') or []:

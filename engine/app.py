@@ -1091,10 +1091,12 @@ def slot_inventory(slot):
     def build():
         import inventory_report
         try:
-            import consumables
-            text = savedit.section(slot_bytes(slot), money.SEC_INV)
+            import consumables, weapon_custom
+            data = slot_bytes(slot)
+            text = savedit.section(data, money.SEC_INV)
             report = inventory_report.read(text)
             report['editOptions'] = consumables.options(text)
+            report['weaponCustom'] = weapon_custom.read(data)
             return report
         except (money.SaveError, savedit.SaveError, ValueError, KeyError, TypeError, IndexError):
             return None
@@ -1148,7 +1150,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'vehicle', 'appearance', 'inventory_item', 'wardrobe'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'vehicle', 'appearance', 'inventory_item', 'wardrobe', 'weapon_custom'):
             label = str(x.get('label') or _completion_label(x))
             same = next((c for c in out if c.get('kind') == 'stat' and c['label'] == label), None)
             if same and w == 'completion':
@@ -1440,6 +1442,11 @@ def patch_edits(body):
             raise ValueError('inventoryItems must be a list of at most 128 edits')
         if body['inventoryItems']:
             edits['inventoryItems'] = body['inventoryItems']
+    if 'weaponCustom' in body:
+        if not isinstance(body['weaponCustom'], list) or len(body['weaponCustom']) > 32:
+            raise ValueError('weaponCustom must be a list of at most 32 edits')
+        if body['weaponCustom']:
+            edits['weaponCustom'] = body['weaponCustom']
     if 'wardrobe' in body:
         if not isinstance(body['wardrobe'], list) or len(body['wardrobe']) > 2:
             raise ValueError('wardrobe must be a list of at most two edits')

@@ -326,6 +326,10 @@ def apply(b, edits):
         import consumables
         b, ilog = consumables.apply(b, edits['inventoryItems'])
         log += ilog
+    if edits.get('weaponCustom'):
+        import weapon_custom
+        b, clog = weapon_custom.apply(b, edits['weaponCustom'])
+        log += clog
     if edits.get('wardrobe'):
         import wardrobe
         b, wlog = wardrobe.apply(b, edits['wardrobe'])

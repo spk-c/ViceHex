@@ -1,4 +1,9 @@
 {
+"Weapon customization": "Waffenanpassung",
+"Inspect registered weapon kits and select observed alternatives for supported equipped slots. Existing alternative rows are switched; single rows can be replaced by an observed variant. No new slots or arbitrary parts are added. Not verified in-game.": "Registrierte Waffen-Kits ansehen und beobachtete Alternativen für unterstützte ausgerüstete Slots auswählen. Vorhandene Alternativen werden umgeschaltet; einzelne Einträge können durch beobachtete Varianten ersetzt werden. Keine neuen Slots oder beliebigen Teile. Nicht im Spiel bestätigt.",
+"No registered parts.": "Keine registrierten Teile.",
+"No supported weapon kits.": "Keine unterstützten Waffen-Kits.",
+"The weapon kit layout could not be validated.": "Waffen-Kit-Struktur konnte nicht validiert werden.",
 "Inspect saved outfits, swap supported owned garment variants in inactive slots, or reset dirt and sweat. Outfit activation, haircuts and makeup remain read-only. Experimental changes are not verified in-game; keep an untouched backup.": "Gespeicherte Outfits ansehen, unterstützte eigene Kleidungsvarianten in inaktiven Outfits austauschen oder Schmutz und Schweiß zurücksetzen. Outfit-Aktivierung, Frisuren und Make-up bleiben schreibgeschützt. Experimentelle Änderungen sind nicht im Spiel bestätigt; unveränderte Sicherung behalten.",
 "Only one inactive outfit edit per character. Both garments must already be owned and observed in saved outfits with the same family, slot and state. No new clothing is unlocked.": "Nur eine inaktive Outfit-Änderung pro Charakter. Beide Kleidungsstücke müssen bereits vorhanden sein und in gespeicherten Outfits mit gleicher Kategorie, Slot und Zustand vorkommen. Keine neue Kleidung wird freigeschaltet.",
 "Keep original": "Original behalten",

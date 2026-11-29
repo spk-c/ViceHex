@@ -2,6 +2,9 @@
 
 ## 1.38.1 (preview)
 
+- Add experimental registered weapon kit inspection and named component variants in the Inventory tab, with exact model/kit/slot validation, existing-alternative switching and observed single-row replacements.
+- Add three regression tests and four browser checks; no weapon paint writer or unverified arbitrary part IDs.
+
 - Integrate experimental donor garment preview and verified same-format export into the offline Local files workspace; bind exports to both preview digests.
 - Add focused read-only appearance comparison filters, including outfit/cached kit changes and makeup hashes. No hairstyle or beard writer without evidence.
 

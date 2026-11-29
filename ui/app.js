@@ -105,6 +105,7 @@
     save_position_layout: 'The saved position structure could not be validated.',
     save_inventory_layout: 'The inventory layout could not be validated.',
     save_wardrobe_layout: 'The wardrobe layout could not be validated.',
+    save_weapon_layout: 'The weapon kit layout could not be validated.',
     save_read_only: 'That part of the save is read-only.',
     save_empty_account_profile: 'Fill the existing empty bank account on its own. This experimental edit does not create bank upgrades.',
     save_stash_profile: 'Edit the existing bed stash on its own. Other money edits are disabled for this experimental profile.',
@@ -725,7 +726,7 @@
   // ---- drafts: what the user wants each save to look like, always relative to the original save
   function seedDraft(s) {
     if (S.drafts[s.file]) return;
-    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, appearance: {}, wardrobe: {}, inventoryItems: {}, stacksOn: {}, repairOn: {}};
+    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, appearance: {}, wardrobe: {}, weaponCustom: {}, inventoryItems: {}, stacksOn: {}, repairOn: {}};
     const a = s.applied || {};
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
     if (a.completion) d.completion = JSON.parse(JSON.stringify(a.completion));
@@ -737,6 +738,7 @@
       if (c.repair) d.repairOn[`${c.inv}:${c.idx}`] = true;       // saved with the BuckMe limit fix (issue #19)
     }
     for (const c of a.inventoryItems || []) d.inventoryItems[`${c.inv}:${c.idx}`] = c;
+    for (const c of a.weaponCustom || []) d.weaponCustom[c.inv+':'+c.weaponGuid+':'+c.slot] = c;
     for (const c of a.wardrobe || []) d.wardrobe[c.character] = c;
     for (const c of a.appearance || []) d.appearance[c.character] = c;
     for (const c of a.vehicles || []) d.vehicles[c.row] = c;
@@ -746,13 +748,13 @@
   }
 
   const rawKey = (sec, path) => sec + ':' + JSON.stringify(path);
-  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, appearance: {}, wardrobe: {}, inventoryItems: {}, stacksOn: {}, repairOn: {}});
+  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, appearance: {}, wardrobe: {}, weaponCustom: {}, inventoryItems: {}, stacksOn: {}, repairOn: {}});
   // the bank's experimental extra stacks, ticked for this bank field ("inv:idx"); its changes then carry stacks: true
   const stacksOn = (file, key) => !!draftOf(file).stacksOn?.[key];
   // the BuckMe limit fix for this bank field: its change carries repair: true, and stays a change at the same amount
   const repairOn = (file, key) => !!draftOf(file).repairOn?.[key];
   const draftList = d => ({money: Object.values(d.money), ammo: Object.values(d.ammo), stats: Object.values(d.stats), world: {...(d.world || {})},
-                           raw: Object.values(d.raw || {}), vehicles: Object.values(d.vehicles || {}), appearance: Object.values(d.appearance || {}), wardrobe: Object.values(d.wardrobe || {}), inventoryItems: Object.values(d.inventoryItems || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {}))});
+                           raw: Object.values(d.raw || {}), vehicles: Object.values(d.vehicles || {}), appearance: Object.values(d.appearance || {}), wardrobe: Object.values(d.wardrobe || {}), weaponCustom: Object.values(d.weaponCustom || {}), inventoryItems: Object.values(d.inventoryItems || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {}))});
   // the Completion parts the 100% checklist counts, one change each
   const COMP_PARTS = ['compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles'];
   const partCount = c => COMP_PARTS.filter(k => c && c[k]).length;
@@ -776,12 +778,12 @@
   // guns to add: {lucia: [weapon ids], jason: [...]}, each gun one change
   const gunCount = g => Object.values(g || {}).reduce((n, v) => n + (v || []).length, 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
-                         + Object.keys(d.raw || {}).length + Object.keys(d.vehicles || {}).length + Object.keys(d.appearance || {}).length + Object.keys(d.inventoryItems || {}).length + Object.keys(d.wardrobe || {}).length + compCount(d.completion, file) + gunCount(d.guns);
+                         + Object.keys(d.raw || {}).length + Object.keys(d.vehicles || {}).length + Object.keys(d.appearance || {}).length + Object.keys(d.inventoryItems || {}).length + Object.keys(d.wardrobe || {}).length + Object.keys(d.weaponCustom || {}).length + compCount(d.completion, file) + gunCount(d.guns);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const gunsKey = g => stable(Object.fromEntries(Object.entries(g || {}).filter(([, v]) => (v || []).length).map(([k, v]) => [k, [...v].sort()])));
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights, !!c.resetCondition, !!c.resetNormalized, c.appearancePreset || null, !!c.resetRepairCost, c.repairCostValue ?? null]).sort()) + stable(Object.fromEntries((e?.appearance || []).map(c => [c.character, c.values]))) + JSON.stringify((e?.inventoryItems || []).map(c=>[c.inv,c.idx,c.id,c.slot,c.guid,c.value,c.newValue]).sort()) + JSON.stringify((e?.wardrobe || []).map(c=>[c.character,c.outfit,c.kitIndex,c.kit,c.state,c.newKit]).sort());
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights, !!c.resetCondition, !!c.resetNormalized, c.appearancePreset || null, !!c.resetRepairCost, c.repairCostValue ?? null]).sort()) + stable(Object.fromEntries((e?.appearance || []).map(c => [c.character, c.values]))) + JSON.stringify((e?.inventoryItems || []).map(c=>[c.inv,c.idx,c.id,c.slot,c.guid,c.value,c.newValue]).sort()) + JSON.stringify((e?.wardrobe || []).map(c=>[c.character,c.outfit,c.kitIndex,c.kit,c.state,c.newKit]).sort()) + JSON.stringify((e?.weaponCustom || []).map(c=>[c.inv,c.weaponGuid,c.kitGuid,c.guid,c.slot,c.value,c.newValue]).sort());
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -917,9 +919,29 @@
           extra: `<button class="btn small quiet" data-act="fill" data-to="${a.max}">Full</button>`})}</div></div>`;
       }).join('')}</div></div>` : ''}
       ${gunsSection(s, d)}
+      ${weaponCustomPanel(s,d.inventory?.weaponCustom)}
       ${consumablePanel(s,d.inventory)}${inventoryReport(d.inventory)}`;
   }
 
+  function weaponCustomPanel(s,report) {
+    const rows=report?.weapons || [],draft=draftOf(s.file).weaponCustom || {};
+    const key=e=>e.inv+':'+e.weaponGuid+':'+e.slot;
+    return `<div class="group"><div class="section-head"><h2>Weapon customization</h2>${riskTag('experimental')}<p>Inspect registered weapon kits and select observed alternatives for supported equipped slots. Existing alternative rows are switched; single rows can be replaced by an observed variant. No new slots or arbitrary parts are added. Not verified in-game.</p></div>
+    ${[0,1].map(n=>`<div class="inventory-character"><h3>${person(n===0?'lucia':'jason',n===0?'Lucia':'Jason')}</h3>${rows.filter(w=>w.character===(n===0?'lucia':'jason')).map(w=>`<details class="vehicle-inspector" ${w.parts.some(p=>p.edit&&draft[key(p.edit)])?'open':''}><summary>${esc(w.weapon)} · ${w.parts.filter(p=>p.edit?.choices.length).length} editable slots</summary>
+      <p class="note" data-no-i18n>${esc(w.kit)}</p>${w.parts.map(p=>p.edit?.choices.length?`<label class="wardrobe-option"><span>${esc(p.name)}<small>Slot 0x${esc(p.slot)}</small></span><select data-weapon-custom="${esc(key(p.edit))}" ${running()?'disabled':''}><option value="">Keep original</option>${p.edit.choices.map(ch=>`<option value="${esc(ch.id)}" ${draft[key(p.edit)]?.newValue===ch.id?'selected':''}>${esc(ch.label)} (${esc(ch.mode)})</option>`).join('')}</select></label>`:`<div class="note" data-no-i18n>${esc(p.name)} · 0x${esc(p.slot)} · ${p.equipped?'Equipped':'Stored'}</div>`).join('') || '<p class="note">No registered parts.</p>'}</details>`).join('') || '<p class="note">No supported weapon kits.</p>'}</div>`).join('')}</div>`;
+  }
+  function onWeaponCustom(el) {
+    const s=slotOf(S.slot);if(!s)return;
+    const k=el.dataset.weaponCustom;
+    const parts=(S.detail[s.file]?.inventory?.weaponCustom?.weapons || []).flatMap(w=>w.parts);
+    const p=parts.find(p=>p.edit && p.edit.inv+':'+p.edit.weaponGuid+':'+p.edit.slot===k);
+    if(!p)return;
+    const d=draftOf(s.file);d.weaponCustom ||= {};
+    const ch=p.edit.choices.find(x=>x.id===el.value);
+    if(ch)d.weaponCustom[k]={inv:p.edit.inv,weaponGuid:p.edit.weaponGuid,kitGuid:p.edit.kitGuid,guid:p.edit.guid,slot:p.edit.slot,value:p.edit.value,newValue:ch.id,label:'Weapon component ('+(p.edit.inv===0?'Lucia':'Jason')+')',displayFrom:p.name,displayTo:ch.label};
+    else delete d.weaponCustom[k];
+    renderPending();renderCounts();
+  }
   function consumablePanel(s, report) {
     const rows=report?.editOptions || [], drafts=draftOf(s.file).inventoryItems || {};
     return `<div class="group"><div class="section-head"><h2>Consumables & tools</h2>${riskTag('experimental')}<p>Edit supported existing quantities, or add missing pocket items and a parachute when the other character has a matching registered entry. Limits are observed quantities, not proven capacities. Keep an untouched backup; not tested in-game.</p></div>
@@ -2048,7 +2070,7 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length; n.vehicles = Object.keys(d.vehicles || {}).length; n.appearance = Object.keys(d.appearance || {}).length + Object.keys(d.wardrobe || {}).length; n.ammo += Object.keys(d.inventoryItems || {}).length;
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length; n.vehicles = Object.keys(d.vehicles || {}).length; n.appearance = Object.keys(d.appearance || {}).length + Object.keys(d.wardrobe || {}).length; n.ammo += Object.keys(d.inventoryItems || {}).length + Object.keys(d.weaponCustom || {}).length;
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
   }
@@ -2360,7 +2382,7 @@
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
     const gunList = Object.entries(d.guns || {}).filter(([, v]) => (v || []).length)
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...Object.values(d.inventoryItems || {}), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.appearance || {}).map(c=>({label:c.label,value:'stored dirt/sweat',newValue:'0'})), ...Object.values(d.wardrobe || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null, c.resetCondition ? {label:'Experimental full condition reset',value:'stored blocks',newValue:'empty profile'} : null, c.resetNormalized ? {label:'Experimental fuel candidate',value:'block 5 scalar',newValue:'1.0'} : null, c.appearancePreset ? {label:'Experimental RGB-like field',value:'observed triplet',newValue:'#'+c.appearancePreset} : null, c.resetRepairCost ? {label:'Experimental repair cost reset',value:String(c.repairCostValue),newValue:'0'} : null].filter(Boolean)), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...Object.values(d.inventoryItems || {}), ...Object.values(d.weaponCustom || {}).map(c=>({...c,value:c.displayFrom || c.value,newValue:c.displayTo || c.newValue})), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.appearance || {}).map(c=>({label:c.label,value:'stored dirt/sweat',newValue:'0'})), ...Object.values(d.wardrobe || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null, c.resetCondition ? {label:'Experimental full condition reset',value:'stored blocks',newValue:'empty profile'} : null, c.resetNormalized ? {label:'Experimental fuel candidate',value:'block 5 scalar',newValue:'1.0'} : null, c.appearancePreset ? {label:'Experimental RGB-like field',value:'observed triplet',newValue:'#'+c.appearancePreset} : null, c.resetRepairCost ? {label:'Experimental repair cost reset',value:String(c.repairCostValue),newValue:'0'} : null].filter(Boolean)), ...compList];
     const html = !n && s.modified && !isDirty
       ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
          <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`
@@ -2810,7 +2832,7 @@
     if (a === 'save') {
       const s = slotOf(S.slot);
       const d = draftList(draftOf(s.file));
-      const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !d.vehicles.length && !d.appearance.length && !d.inventoryItems.length && !d.wardrobe.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
+      const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !d.vehicles.length && !d.appearance.length && !d.inventoryItems.length && !d.wardrobe.length && !d.weaponCustom.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
       if (none && !s.modified) return;
       if (none) {
         if (confirm(T('You removed every edit for this save. Put its original back instead?'))) act('/api/restore', S.state?.offlineOnly ? {file:s.file} : {}, () => { if (!S.state?.offlineOnly) S.drafts = {}; });
@@ -2883,6 +2905,7 @@
     if (el.dataset.vehicleReset && el.type === 'checkbox') onVehicleReset(el);
     if (el.dataset.vehicleAppearance !== undefined) onVehicleAppearance(el);
     if (el.dataset.wardrobeCharacter) onWardrobe(el);
+    if (el.dataset.weaponCustom !== undefined) onWeaponCustom(el);
     if (el.dataset.cleanCharacter && el.type === 'checkbox') onCleanCharacter(el);
     if (el.id === 'cheat-flag') onCheatFlag(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
