@@ -7,6 +7,8 @@ import challenges as ch
 import collectibles2 as co
 import featurelib as fl
 import guns
+import gundata
+import compendium
 import money
 import savedit
 
@@ -99,8 +101,7 @@ class CollectibleTests(unittest.TestCase):
 class InventoryTests(unittest.TestCase):
     def inventory(self, who):
         typed = lambda values: {'$content': 'int_array', '$data': values}
-        inv = {guns.K_INV_ID: guns.INVENTORY_ID[who], money.K_ITEMS: typed([1, 5]),
-               money.K_PARENTS: typed([100]), guns.K_HISTORY: []}
+        inv = {guns.K_INV_ID: guns.INVENTORY_ID[who]}
         for li, key in enumerate(guns.LISTS, 1):
             values = {}
             if li == 1:
@@ -110,6 +111,7 @@ class InventoryTests(unittest.TestCase):
             inv[key] = {k: ([values[k]] if k in values else []) if k in guns.BOOL_COLUMNS
                         else typed([values[k]] if k in values else [])
                         for k in (guns.WEAPON_COLUMNS if li == 3 else guns.MAIN_COLUMNS)}
+        inv.update({money.K_ITEMS: typed([1, 5]), money.K_PARENTS: typed([100]), guns.K_HISTORY: []})
         return inv
 
     def test_inventory_layout_and_refusals(self):
@@ -125,3 +127,27 @@ class InventoryTests(unittest.TestCase):
         inv[money.K_PARENTS]['$data'] = [999]
         with self.assertRaisesRegex(fl.FeatureError, 'inventory_damaged'):
             guns._view(inv, 'jason')
+
+    def test_weapon_roundtrip_preserves_other_character(self):
+        invs = [self.inventory(who) for who in ('lucia', 'jason')]
+        spec = next(sp for sp in guns.OFFERED['lucia'] if sp not in gundata.THROWN)
+        thrown = next(sp for sp in guns.OFFERED['lucia'] if sp in gundata.THROWN)
+        ids = [guns.J(sp) for sp in (spec, thrown)]
+        comp = wrapped(compendium.SEC, {compendium.K_LIST: [
+            {compendium.K_TYPE: typ,
+             compendium.K_NAMES: {'$data': ids if typ == compendium.T_WEAPONS else []},
+             compendium.K_FLAGS: {'$data': [1, 1] if typ == compendium.T_WEAPONS else []}}
+            for typ in range(7)]})
+        data = container([(money.SEC_INV, wrapped(money.SEC_INV, {guns.K_INVS: invs})),
+                          (compendium.SEC, comp), (OTHER, {'keep': 1})])
+        choice = {'lucia': [fl.hexid(i) for i in ids]}
+        out, log = guns.apply(data, choice)
+        _, after = guns._inventories(savedit.section(out, money.SEC_INV))
+        view = guns._view(after[0], 'lucia')
+        self.assertEqual(view['weapons'], set(ids))
+        self.assertEqual(view['history'], [guns.J(spec)])
+        self.assertEqual(len(view['items']), 2 + guns.rows_of(spec) + guns.rows_of(thrown))
+        self.assertEqual(after[1], invs[1])
+        self.assertEqual(guns.apply(out, choice), (out, []))
+        self.assertEqual(savedit.section(out, OTHER), savedit.section(data, OTHER))
+        self.assertEqual(savedit.section(out, compendium.SEC), savedit.section(data, compendium.SEC))

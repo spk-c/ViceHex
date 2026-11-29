@@ -81,3 +81,42 @@ class ImportRollbackTests(unittest.TestCase):
                 self.assertTrue(edits.exists())
                 self.assertFalse(app.STATE['readyToUpload'])
             self.assertEqual(original.read_bytes(), b'original')
+
+    def test_interrupted_import_keeps_payload_and_manifest_snapshots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target, source = root / 'target', root / 'source'
+            target.write_bytes(b'old')
+            source.write_bytes(b'new')
+            index, entry = root / 'index.json', root / 'entry.json'
+            index.write_bytes(b'old index')
+            entry.write_bytes(b'old entry')
+            def interrupted(*args):
+                index.write_bytes(b'new index')
+                raise KeyboardInterrupt()
+            with patch.object(saves, 'selected_file', return_value=(1, {}, {}, target)), \
+                 patch.object(saves, 'root_manifest', return_value=index), \
+                 patch.object(saves, 'entry_manifest', return_value=entry), \
+                 patch.object(saves, 'load_manifest', return_value=(1, {})), \
+                 patch.object(saves, 'persist_manifest_entry', side_effect=interrupted):
+                with self.assertRaises(KeyboardInterrupt):
+                    saves.import_save(root, 1, 'target', source)
+                markers = saves.pending_imports(root)
+                self.assertEqual(len(markers), 1)
+                journal = markers[0].parent
+                self.assertEqual((journal / 'previous').read_bytes(), b'old')
+                self.assertEqual((journal / 'manifest-0').read_bytes(), b'old index')
+                self.assertEqual((journal / 'manifest-1').read_bytes(), b'old entry')
+                with self.assertRaisesRegex(ValueError, 'interrupted import'):
+                    saves.import_save(root, 1, 'target', source)
+
+    def test_pending_import_blocks_upload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            journal = root / 'lib' / 'Saves' / '.vicehex-import-fixture'
+            journal.mkdir(parents=True)
+            (journal / 'pending.json').write_text('{}')
+            with patch.dict(app.STATE, session=tmp, console={}), patch.object(app, 'run_tool') as run:
+                with self.assertRaisesRegex(app.Fail, 'tool_failed'):
+                    app.job_upload()
+                run.assert_not_called()

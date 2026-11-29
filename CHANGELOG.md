@@ -2,6 +2,9 @@
 
 ## 1.37.0 (preview)
 
+- Preserve prior GarlicSaves downloads on errors; persist interrupted-import recovery journals and block affected uploads.
+- Add weapon inventory round-trip, network failure and interrupted-import tests.
+
 - Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
 - Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
 - Replace JSON string matching with a linear scanner and restrict browser download URLs.

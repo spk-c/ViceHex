@@ -102,11 +102,34 @@ def export_save(assets, entry_id, filename, destination):
 
 
 
+def _sync_file(path):
+    with path.open("r+b") as stream:
+        os.fsync(stream.fileno())
+
+
+def _sync_directory(path):
+    # Directory metadata flushing is available on POSIX, not through this API
+    # on Windows. Do not promise power-loss atomicity across filesystems.
+    if os.name == "posix":
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def pending_imports(root):
+    """Recovery journals left by an interrupted local import."""
+    return sorted(Path(root).rglob(".vicehex-import-*/pending.json"))
+
+
 def import_save(assets, entry_id, filename, source):
     """Replace selected save."""
     assets = profile_root(Path(assets).expanduser())
     actual_id, _, _, target = selected_file(assets, entry_id, filename)
     source = Path(source).expanduser()
+    if pending_imports(target.parent):
+        raise ValueError("An interrupted import needs recovery before another import; see docs/SAVE_RECOVERY.md")
     if not source.is_file() or source.stat().st_size <= 0:
         raise ValueError("the import image is missing or empty")
     if source.resolve() == target.resolve():
@@ -122,8 +145,24 @@ def import_save(assets, entry_id, filename, source):
         backup = directory / "previous"
         shutil.copyfile(source, temporary)
         shutil.copyfile(target, backup)
-        with temporary.open("r+b") as stream:
-            os.fsync(stream.fileno())
+        _sync_file(temporary)
+        _sync_file(backup)
+        # Keep recovery metadata on disk before the original payload is replaced.
+        journal = {"target": str(target.resolve()), "manifests": []}
+        for index, (path, content) in enumerate(snapshots.items()):
+            name = None
+            if content is not None:
+                name = "manifest-%d" % index
+                snapshot = directory / name
+                snapshot.write_bytes(content)
+                _sync_file(snapshot)
+            journal["manifests"].append({"path": str(path.resolve()), "backup": name})
+        marker = directory / "pending.json"
+        marker.write_text(json.dumps(journal, indent=2), encoding="utf-8")
+        _sync_file(marker)
+        _sync_directory(directory)
+        _sync_directory(target.parent)
+        keep_recovery = True
         os.replace(temporary, target)
         try:
             actual_id, entry = load_manifest(assets, entry_id)
@@ -150,7 +189,15 @@ def import_save(assets, entry_id, filename, source):
             except Exception as rollback_error:
                 keep_recovery = True
                 raise RuntimeError("Import rollback failed; previous payload retained in " + str(directory)) from rollback_error
+            keep_recovery = False
             raise
+        _sync_file(target)
+        for path in snapshots:
+            if path.exists():
+                _sync_file(path)
+                _sync_directory(path.parent)
+        _sync_directory(target.parent)
+        keep_recovery = False
         return result
     finally:
         if not keep_recovery:

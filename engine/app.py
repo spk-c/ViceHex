@@ -1399,6 +1399,9 @@ def job_upload(target=None):
     """Send the session's saves back to the PS5: to the account they came from, or, with target (another user on this PS5,
     an 8-hex user ID), as that account's saves, signed for it first (copy_to_user)."""
     c = STATE['console']; sess = Path(STATE['session']); lib = sess / 'lib'; up = sess / 'upload'; up.mkdir(exist_ok=True)
+    from poc.dt_local_saves import pending_imports
+    if pending_imports(lib):
+        raise Fail('tool_failed', 'Interrupted save import needs recovery before upload; see docs/SAVE_RECOVERY.md')
     stage('preparing')
     user, entry_id = STATE['user'], STATE['entryId']
     if target and target.lower() != str(user['id']).lower():

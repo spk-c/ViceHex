@@ -421,20 +421,26 @@ class Garlic:
         raise last
 
     def _result(self, job_id, path):
-        """Download a finished job's result to path. An HTTP error raises (a refusal as its GarlicRefused) and leaves no file."""
-        status, headers, _ = self._curl([self.server + '/api/v1/jobs/%s/result' % job_id, '-o', path])
-        if 200 <= status < 300:
-            self.refused_key = None
-            return
-        body = b''
-        try:
-            with open(path, 'rb') as f:
-                body = f.read(4096)
-            os.remove(path)
-        except OSError:
-            pass
-        self._refusal(status, headers, body)
-        raise GarlicError('result: HTTP %d' % status)
+        """Download a finished job's result to path. An HTTP error raises (a refusal as its GarlicRefused) and leaves the destination unchanged."""
+        target = Path(path)
+        # A failed curl or HTTP response must not truncate an existing result.
+        with tempfile.TemporaryDirectory(prefix='.vicehex-download-', dir=target.parent) as tmp:
+            staged = Path(tmp) / 'result'
+            status, headers, _ = self._curl([self.server + '/api/v1/jobs/%s/result' % job_id, '-o', str(staged)])
+            if 200 <= status < 300:
+                if not staged.is_file() or staged.stat().st_size == 0:
+                    raise GarlicError('result: empty download')
+                os.replace(staged, target)
+                self.refused_key = None
+                return
+            body = b''
+            try:
+                with staged.open('rb') as f:
+                    body = f.read(4096)
+            except OSError:
+                pass
+            self._refusal(status, headers, body)
+            raise GarlicError('result: HTTP %d' % status)
 
     def decrypt(self, image_path, out_dir, on_status=None):
         """Encrypted image -> extracted into out_dir; returns the top-level folder."""

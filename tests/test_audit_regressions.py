@@ -120,6 +120,39 @@ class CurlTests(unittest.TestCase):
                                  (200, {'content-type': 'application/zip'}, b''))
             self.assertEqual(target.read_bytes(), b'binary')
 
+    def test_result_download_preserves_previous_on_network_failure(self):
+        client = garlic.Garlic(proxy='')
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'result.zip'
+            target.write_bytes(b'old result')
+            def fail(args):
+                Path(args[-1]).write_bytes(b'partial')
+                raise garlic.GarlicError('network: disconnected')
+            with patch.object(client, '_curl', side_effect=fail):
+                with self.assertRaisesRegex(garlic.GarlicError, 'disconnected'):
+                    client._result('fixture', str(target))
+            self.assertEqual(target.read_bytes(), b'old result')
+            self.assertEqual(list(Path(tmp).iterdir()), [target])
+
+    def test_result_download_http_error_and_success(self):
+        client = garlic.Garlic(proxy='')
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'result.zip'
+            target.write_bytes(b'old result')
+            def response(status, data):
+                def run(args):
+                    Path(args[-1]).write_bytes(data)
+                    return status, {}, b''
+                return run
+            for status, data in ((503, b'error'), (200, b'')):
+                with patch.object(client, '_curl', side_effect=response(status, data)):
+                    with self.assertRaises(garlic.GarlicError):
+                        client._result('fixture', str(target))
+                self.assertEqual(target.read_bytes(), b'old result')
+            with patch.object(client, '_curl', side_effect=response(200, b'complete')):
+                client._result('fixture', str(target))
+            self.assertEqual(target.read_bytes(), b'complete')
+
 
 if __name__ == '__main__':
     unittest.main()
