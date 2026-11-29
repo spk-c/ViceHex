@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.38.0 (preview)
 
 - Accept full VIctory title-directory backups, normalize saves/storage paths, and omit diagnostic data. A real community backup with three story slots passed decode/edit/export checks and the maintainer reported a successful practical test.
 
