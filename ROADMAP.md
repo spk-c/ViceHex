@@ -1,11 +1,11 @@
 # ViceHex roadmap
 
-This is a public, community-driven roadmap, not a delivery guarantee. ViceHex targets GTA VI story-mode saves on PS5, Xbox, VIctory and Whiplash (local Xbox-format support in development preview). We do not claim GTA Online support or permanent god mode.
+This is a public, community-driven roadmap, not a delivery guarantee. ViceHex targets GTA VI story-mode saves on PS5, Xbox, VIctory and Whiplash (local Xbox-format support in public beta). We do not claim GTA Online support or permanent god mode.
 
 ## Available now (public beta)
 
 - [x] Local web editor, documented PS5 transfer workflow and backup support.
-- [x] Local Xbox-format ASAV v2 editing and PS5-to-Xbox template conversion in development.
+- [x] Local Xbox-format ASAV v2 editing and PS5-to-Xbox template conversion in public beta.
 - [x] Release VIctory / Whiplash profile ZIP editing and PS5 conversion workflows in v1.38.0.
 - [ ] Validate additional game versions and profiles.
 - [x] Money, weapons, ammunition, stats and supported story-progress edits.
@@ -17,7 +17,7 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] Verify reverse Xbox-to-PS5 loading and additional cross-platform configurations.
 - [ ] Verify an edited ASAV on an owned PS5.
 - [ ] Investigate a separate, optional console helper workflow and Android compatibility (license and hardware verification required).
-- [x] Windows x64, Linux x64 and macOS ARM64 desktop releases with SHA-256 files.
+- [x] Windows x64, Linux x64 and macOS ARM64/x64 desktop releases with SHA-256 files.
 - [x] Cross-platform source tests and HTTP regression tests.
 - [x] Public project website and installation documentation.
 
@@ -43,9 +43,9 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Add experimental RepairCosts reset (nine real decoded record occurrences structurally verified in memory).
 - [ ] Verify RepairCosts behavior in-game and establish model/preset and parking/ownership dependencies before enabling model swaps.
 - [ ] Confirm RGB field semantics using a controlled paint change; identify tuning values and model-specific inventory references.
-- [ ] Verify save/reload persistence and additional vehicle models on PS5; identify paint, tuning and model-specific references.
+- [ ] Verify save/reload persistence and additional vehicle models on PS5.
 - [x] Character appearance: saved outfit/kit inspection and experimental dirt/sweat reset (18 decoded character occurrences verified in memory).
-- [x] Experimental same-family owned garment substitutions in inactive outfits and source-only donor garment import (nine substitutions and two imports verified in RAM).
+- [x] Experimental same-family owned garment substitutions in inactive outfits and offline donor garment import (nine substitutions and two imports verified in RAM).
 - [x] Local files wardrobe donor preview and verified same-format export; focused appearance comparison for controlled haircut/makeup research.
 - [ ] Validate cleaning, outfit variants and donor clothing in-game; establish active outfit switching, hairstyle, beard, makeup and broader ownership rules from controlled saves.
 - [x] Experimental paired spawn-position relocation and read-only faction/law heat counts (eight decoded save round trips in memory).
@@ -54,7 +54,7 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Local experimental weapon preset transfer of supported component differences; vehicle plate/RGB preset and supported consumable transfer.
 - [x] Reusable versioned max-value policy profiles and verified same-format preview/export.
 - [ ] Expand preset coverage to controlled full weapon configurations, vehicle tuning/ownership and more inventory types; verify actual in-game loading.
-- [ ] Build and smoke-test v1.39.0 desktop packages before publishing a release.
+- [x] Build, smoke-test and publish v1.39.0 desktop packages (all four native build jobs and publication succeeded).
 
 ## Next: reliability
 

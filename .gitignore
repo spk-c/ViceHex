@@ -38,3 +38,12 @@ last_console.json
 .idea/
 .vscode/
 QWEN.md
+
+# exported save formats and local test/editor artifacts
+*.asav
+*.sarc
+chives.dat
+*.tmp
+.coverage
+htmlcov/
+.mypy_cache/

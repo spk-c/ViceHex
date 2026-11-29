@@ -1,32 +1,29 @@
 # Changelog
 
-## 1.39.0 (public beta candidate)
+## 1.39.0 (Public Beta)
 
-- Add local, reference-backed weapon configuration and vehicle plate/RGB presets, and supported consumable quantity transfers.
-- Add reusable versioned max-value profiles, previewed against each target save, with explicit group selection and same-format verified export.
-- Bind preset exports to input digests, validate exact compatible save version for reference transfers, and reject unexpected section changes.
-- Add six preset regression tests, local HTTP/ASAV test-codec coverage and responsive preview/profile browser checks.
+### Editing and transfers
+
+- Add local reference-based weapon presets, vehicle plate/RGB candidate presets and supported consumable quantity transfers.
+- Add reusable versioned max-value profiles for supported health, armour, existing known ammo loads, consumables, cash and checking balances. Preview against each save before exporting.
+- Add experimental weapon kit customization with observed model/kit/slot component variants, existing-alternative switching and validated single-row substitutions.
+- Add supported consumable quantity edits and donor-backed missing pocket items; parachute addition has synthetic coverage.
+- Add owned same-family garment substitutions in inactive outfits, local donor garment import and targeted read-only appearance comparisons.
+- Add experimental paired spawn-position editing and read-only faction/law heat counts. No permanent Never Wanted, hair, makeup, weapon paint or full vehicle model/tuning import is claimed.
+
+### Reliability and validation
+
+- Bind reference exports to both input digests, require matching MasterVersion and verify unchanged unrelated sections and rebuilt output.
 - Improve local file workspace layout on narrow screens.
+- Pass 214 source regression tests, 64 responsive browser checks and nine real decoded max-profile structural tests.
+- Publish Windows x64 installer/portable, Linux x64 and macOS ARM64/x64 builds after native smoke tests and complete 14-asset verification.
+- Record maintainer-reported successful use of the new editor functions after the weapon customization update; exact platform, individual configurations and save/reload persistence were not specified.
+- Document the maintainer-reported successful PS5-to-VIctory conversion; other cross-platform loading remains unverified.
 
-## 1.38.1 (preview)
-
-- Record maintainer-reported success with the new editor functions after commit 62c04c4. Platform, individual configurations and save/reload persistence were not specified; experimental safeguards remain enabled.
-
-- Add experimental registered weapon kit inspection and named component variants in the Inventory tab, with exact model/kit/slot validation, existing-alternative switching and observed single-row replacements.
-- Add three regression tests and four browser checks; no weapon paint writer or unverified arbitrary part IDs.
-
-- Integrate experimental donor garment preview and verified same-format export into the offline Local files workspace; bind exports to both preview digests.
-- Add focused read-only appearance comparison filters, including outfit/cached kit changes and makeup hashes. No hairstyle or beard writer without evidence.
-
-- Add experimental owned garment variants in inactive saved outfits, matching character, family, slot and state; leave active outfit and script mirrors unchanged.
-- Add source-only offline donor garment import with matching MasterVersion and registered wardrobe validation, new-file-only output, four regression tests and four browser checks.
-
-- Add experimental existing consumable quantity edits within observed bounds and donor-backed additions of pocket items and a parachute; retain read-only unsupported items.
-- Add three inventory regression tests and four responsive browser checks; preserve registered inventory structure and unrelated sections.
+## 1.38.1 (Public Beta)
 
 - Add atomic import of verified ViceHex multi-save archives and updated cross-platform documentation.
 
-- Document the maintainer-reported successful PS5-to-VIctory in-game conversion and v1.38.0 availability; retain compatibility caveats.
 - Keep jobs busy until process cleanup completes, including error paths; serialize cancellation and process registration.
 - Reopen archives containing identical edited saves; validate exported archives and bound staged batch output and serialize expensive offline HTTP requests.
 - Reject unknown nonzero JSAV trailing data rather than discard it; verify full ASAV title and slot identity for edits and conversions.
@@ -45,7 +42,7 @@
 - Extend the local vehicle comparison tool with model, component and RGB-candidate differences.
 - Record the maintainer's successful follow-up console report without claiming separately confirmed repair or fuel behavior.
 
-## 1.38.0 (preview)
+## 1.38.0 (Public Beta)
 
 - Accept full VIctory title-directory backups, normalize saves/storage paths, and omit diagnostic data. A real community backup with three story slots passed decode/edit/export checks and the maintainer reported a successful practical test.
 

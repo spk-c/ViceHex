@@ -30,7 +30,7 @@
 
 **ViceHex is a free, open-source GTA VI (GTA 6) story-mode save editor and savegame converter for PS5, Xbox, VIctory and Whiplash.** Change money, weapons, ammunition, character stats, skills, health and story progress. Move an exported PS5 story save to an Xbox-compatible destination without editing the live profile.
 
-> **Available in [v1.38.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.38.0):** Xbox ASAV v2 editing, VIctory / Whiplash profile tools and the one-step PS5 converter. The maintainer reported successfully loading a converted PS5 story save in VIctory. Compatibility with other builds and the reverse direction remains unverified. Keep untouched original backups.
+> **[v1.39.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.39.0):** Local presets, inventory transfers, expanded weapon and wardrobe editing, Xbox ASAV v2 editing, VIctory / Whiplash profile tools and the one-step PS5 converter. The maintainer reported successfully loading a converted PS5 story save in VIctory. Compatibility with other builds and the reverse direction remains unverified. Keep untouched original backups.
 
 ## Supported saves
 
@@ -64,22 +64,26 @@ The converter retains destination slot metadata and verifies the decoded result 
 
 ## Features
 
+See the [documentation index](docs/README.md) for user guides, compatibility limits, development and save-format research.
+
 | Feature | What you can edit |
 |---|---|
 | Money | BuckMe bank balance and money boxes; experimental existing bed stash and existing empty checking account support |
-| Weapons and ammo | Character inventories, guns, grenades and ammunition; experimental missing-ammo additions in current source |
+| Weapons and ammo | Character inventories, guns, grenades and ammunition; experimental missing-ammo additions and observed weapon component variants |
 | Health and armour | Health, armour and character attributes |
 | Skills and stats | Strength, cardio, focus, growth capacities and save statistics |
 | Story cheats | Unlock entries for the 61 mapped story-mode cheats |
 | Map discovery | Reveal supported fog-of-war regions |
 | Completion | Stunts, activities, challenges, collectibles, vehicles and more |
-| Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only); separate experimental consumable quantity and donor-backed pocket item/parachute edits in current source |
+| Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only); separate experimental consumable quantity and donor-backed pocket item/parachute edits |
 | Vehicle Editor | Inspect CRC32, model hashes and component states; experimental plate and light-state edits in supported records (initial PS5 success reported; persistence unverified); [research](docs/VEHICLE_RESEARCH.md) |
+| Character appearance | Saved outfit and kit inspection, experimental cleaning, owned garment variants and donor garment import |
+| World position | Experimental paired spawn-position changes; read-only gang/law heat inspection |
 | Save data | Inspect decrypted sections and edit supported values |
 | Local research | Compare JSAV / ASAV files, explore unknown hashes and inspect binary data |
-| Save converter | PS5 → Xbox ASAV v2; compatible VIctory / Whiplash profile ZIP workflow (current source) |
+| Save converter | PS5 → Xbox ASAV v2; compatible VIctory / Whiplash profile ZIP workflow |
 | Local workspace | Up to 16 saves, individual original backups, verified batch edits and ZIP exports |
-| Presets & transfers (1.39.0 source preview) | Same-model weapon component variants, vehicle plate/RGB candidate, supported consumable quantities and reusable max-value profiles; preview and verified export |
+| Presets & transfers | Same-model weapon component variants, vehicle plate/RGB candidate, supported consumable quantities and reusable max-value profiles; preview and verified export |
 
 ViceHex runs a local web panel with its own Vice City-inspired design and multiple interface languages. It does not automatically check for or install updates.
 
@@ -87,7 +91,7 @@ Version 1.39.0 adds local reference presets and reusable max-value profiles. The
 
 ## Download
 
-Get the [latest published Public Beta](https://github.com/spk-c/ViceHex/releases/latest) for Windows, Linux or macOS. The 1.39.0 release candidate adds presets and transfers; packages become available only after release verification. For unreleased changes, [run from source](#run-from-source).
+Get [v1.39.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.39.0) or browse the [latest release](https://github.com/spk-c/ViceHex/releases/latest). All four native desktop builds passed their release smoke tests. For unreleased changes, [run from source](#run-from-source).
 
 | Platform | Preview package | Start |
 |---|---|---|

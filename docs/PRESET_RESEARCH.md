@@ -1,4 +1,4 @@
-# Local presets and transfers — 1.39.0 source preview
+# Local presets and transfers — 1.39.0 Public Beta
 
 Open **Local files** in offline mode, select an original inner JSAV v3 or ASAV, and use **Presets & transfers**. For a transfer, select a second compatible inner save and, for weapon/inventory transfers, the same protagonist. Preview the operation, review the actual changes and exclusions, and select the preset before downloading a new copy. No pending JSON edits are included. Sources are not written or installed into the game.
 
@@ -16,4 +16,4 @@ Reference transfers require exact MasterVersion bytes. Preview and export indepe
 
 Six regression tests cover synthetic weapon/vehicle/inventory transfers, profile handling, stale/malformed requests, local HTTP gating and ASAV v1/v2 with a test codec. The offline browser workflow exercises preview, export, policy save and preview invalidation at four viewport sizes. Nine distinct real decoded saves passed max-policy structural tests (12–15 log entries per save, no group errors). The inventory transfer passed on a real reference pair; weapon/vehicle transfer round trips passed using in-memory edited donor copies derived from real saves. These derived copies are not independent game-produced examples of a changed configuration. An exhaustive independent-pair audit hit the execution time limit. No original save changed. In-game behavior, full configuration/ownership import and real ASAV preset exports remain to be tested.
 
-The application source version is 1.39.0. The release workflow builds native packages and verifies a synthetic preset preview/export before publication. Older public downloads do not contain these features.
+The 1.39.0 public beta was published after all four native package smoke tests and final release checks passed. Older public downloads do not contain these features. See the [release](https://github.com/spk-c/ViceHex/releases/tag/v1.39.0).

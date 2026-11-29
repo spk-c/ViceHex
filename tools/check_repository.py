@@ -26,7 +26,10 @@ def main():
     for name in sorted(names):
         p = ROOT / name
         parts = pathlib.PurePosixPath(name).parts
-        if BLOCKED.intersection(parts) or name.startswith("assets/screens/") or ".bak." in p.name or p.name in {".env", "config.json", "last_console.json"} or p.suffix.lower() in {".pem", ".key", ".pfx", ".p12", ".jsav", ".sav"}:
+        if (BLOCKED.intersection(parts) or name.startswith("assets/screens/") or ".bak." in p.name
+                or p.name.lower() in {".env", "config.json", "last_console.json", "chives.dat", ".coverage"}
+                or p.name.lower().startswith(".env.")
+                or p.suffix.lower() in {".pem", ".key", ".pfx", ".p12", ".jsav", ".sav", ".asav", ".sarc", ".pyc", ".log", ".dmp", ".tmp"}):
             problems.append(f"private/generated file: {name}")
             continue
         if not p.is_file():
