@@ -85,6 +85,42 @@ class OfflineTests(unittest.TestCase):
         with self.assertRaises(jsonedit.PathError):
             list(jsonedit._children(b'{"a" 1}', 0))
 
+    def test_repack_matching_template(self):
+        original = fixture()
+        template = asav(original)
+        provider = FakeCodec()
+        unchanged, report = offline.repack(original, template, provider=provider)
+        self.assertEqual(unchanged, template)
+        self.assertFalse(report["changed"])
+        edited, _ = offline.edit(original, {"ammo": [ammo_edit()]})
+        packed, report = offline.repack(edited, template, provider=provider)
+        self.assertTrue(report["verified"])
+        self.assertEqual(offline.decode(packed, provider=provider), edited)
+        with self.assertRaises(ValueError):
+            offline.repack(edited, original, provider=provider)
+        provider.encrypt_save = lambda plain, raw, log: (raw, True)
+        with self.assertRaisesRegex(ValueError, "round-trip"):
+            offline.repack(edited, template, provider=provider)
+
+    def test_verified_publication_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            target = root / "new.jsav"
+            out = fixture()
+            with self.assertRaisesRegex(ValueError, "verification"):
+                offline.write_verified(target, out, {"outputSha256": "wrong"})
+            self.assertFalse(target.exists())
+            self.assertEqual(list(root.iterdir()), [])
+            with patch.object(offline.os, "link", side_effect=OSError("unsupported filesystem")):
+                with self.assertRaises(OSError):
+                    offline.write_verified(target, out, {"outputSha256": offline.sha(out)})
+            self.assertEqual(list(root.iterdir()), [])
+            offline.write_verified(target, out, {"outputSha256": offline.sha(out)})
+            self.assertEqual(target.read_bytes(), out)
+            with self.assertRaises(FileExistsError):
+                offline.write_verified(target, b"other", {"outputSha256": offline.sha(b"other")})
+            self.assertEqual(target.read_bytes(), out)
+
     def test_codec_pin(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "not_codec.py"

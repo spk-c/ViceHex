@@ -19,5 +19,7 @@ PY="${PYTHON:-python3}"
   --hidden-import tempfile --hidden-import argparse --hidden-import contextlib --hidden-import stat --hidden-import zipfile \
   --hidden-import runpy --hidden-import urllib.parse --hidden-import queue \
   --collect-all cryptography --collect-all psutil
+cp scripts/start-offline.sh build_out/dist/ViceHex/start-offline.sh
+chmod +x build_out/dist/ViceHex/start-offline.sh
 tar -C build_out/dist -czf build_out/dist/ViceHex-linux.tar.gz ViceHex
 echo "Built build_out/dist/ViceHex"

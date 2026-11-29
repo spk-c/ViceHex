@@ -4,6 +4,14 @@ Open /offline.html for advanced file tools in the normal local ViceHex server, o
 
 Keep a spare original save. The browser never overwrites it, and offers a separate backup download. Every output is checked against the existing JSAV parser; ASAV output is additionally decrypted again and compared byte-for-byte with the edited JSAV. Export the verification report to retain original and output SHA-256 values. The workflow never writes to the console. Only game-side testing can establish whether a particular save is accepted.
 
+## Start directly
+
+- Windows source: double-click `scripts/run_offline.bat`. Windows desktop package: double-click `Start ViceHex Offline.bat`; installer users can select **ViceHex Offline** in the Start menu.
+- Linux source: `bash scripts/run_offline.sh`. Native Linux package: `./start-offline.sh`.
+- macOS native app: `open -n -a /path/to/ViceHex.app --args --offline`.
+
+These launchers do not download or automatically install the optional ASAV codec. Set the environment variable below before starting if you want ASAV support.
+
 ## Optional ASAV codec
 
 The external [alfizari GTA-6-Save-decrypt](https://github.com/alfizari/GTA-6-Save-decrypt/tree/ea3b8f4b83cd50c49c253016258994c5e912d7a9) repository does not include an explicit license at the pinned revision. ViceHex neither redistributes nor downloads it automatically. If you have obtained the script legitimately and reviewed it, configure the local path before launching ViceHex:
@@ -20,6 +28,13 @@ Only the exact SHA-256 documented in engine/offline_save.py is accepted. JSAV ed
     python engine/offline_save.py edit-copy original.jsav new.jsav edits.json
     python engine/offline_save.py --codec /path/to/gta6_save_tool.py edit-copy SARC0001 SARC0001.edited edits.json
 
-The CLI creates a new file exclusively and refuses to overwrite an existing destination. Use the existing savedit schema, e.g. {"world":{"health":250,"armour":"full"}}. Money and ammunition have direct numeric controls and health/armour and cheats have presets; the remaining supported savedit edit categories are available as JSON. The dedicated offline-only service integrates the existing visual editor tabs. The advanced file tools remain available for standalone inspection and JSON-driven edits. For Android/Termux, install Python and run these source CLI commands from the extracted repository; the CLI does not require the desktop application or PS5 transfer dependencies. Android itself has not yet been verified.
+Extract and rebuild a local file without writing a JSON edit instruction:
+
+    python engine/offline_save.py extract original.asav extracted.jsav
+    python engine/offline_save.py repack edited.jsav original.asav edited.asav
+
+The repack command requires the actual corresponding original inner ASAV, not merely a different save with matching sections. It refuses incompatible section layouts and verifies the rebuilt ASAV by decoding it again. It cannot establish console compatibility.
+
+The CLI stages and verifies the output before publishing a new file exclusively. It refuses to overwrite an existing destination. The output folder must support hard links (e.g. NTFS, ext4, APFS); on unsupported filesystems export to a local folder first, then copy manually. Use the existing savedit schema, e.g. {"world":{"health":250,"armour":"full"}}. Money and ammunition have direct numeric controls and health/armour and cheats have presets; the remaining supported savedit edit categories are available as JSON. The dedicated offline-only service integrates the existing visual editor tabs. The advanced file tools remain available for standalone inspection and JSON-driven edits. For Android/Termux, install Python and run these source CLI commands from the extracted repository; the CLI does not require the desktop application or PS5 transfer dependencies. Android itself has not yet been verified.
 
 Reference: [EizoVoid's workflow](https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker). No console helper or external codec code is bundled.

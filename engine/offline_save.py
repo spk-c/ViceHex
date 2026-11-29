@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import struct
+import tempfile
 from pathlib import Path
 
 import local_analysis
@@ -60,7 +61,7 @@ def codec(path=None):
 
 
 def validate_plain(data):
-    if kind(data) != "JSAV" or struct.unpack_from("<I", data, 4)[0] != 3:
+    if len(data) < 16 or kind(data) != "JSAV" or struct.unpack_from("<I", data, 4)[0] != 3:
         raise ValueError("Only JSAV v3 story saves are supported")
     return local_analysis.load(data)
 
@@ -129,16 +130,52 @@ def edit(data, edits, codec_path=None, output_format=None, provider=None):
                  "changed": changed != plain, "verified": True, "edits": log}
 
 
+def write_verified(destination, out, report):
+    """Stage and verify the whole file, then publish without replacing any existing path."""
+    destination = Path(destination)
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(str(destination))
+    fd, temp = tempfile.mkstemp(prefix=".vicehex-", suffix=".tmp", dir=destination.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(out)
+            f.flush()
+            os.fsync(f.fileno())
+        if sha(read_file(temp)) != report["outputSha256"]:
+            raise ValueError("Written output failed verification")
+        # A hard link is an atomic, exclusive publication of the verified bytes.
+        # Fail closed on filesystems that do not support it (e.g. some USB sticks).
+        os.link(temp, destination)
+    finally:
+        os.unlink(temp)
+    return report
+
+
 def write_copy(source, destination, edits, codec_path=None, output_format=None):
     original = read_file(source)
     out, report = edit(original, edits, codec_path, output_format)
-    destination = Path(destination)
-    # No overwrite even if source and destination resolve to the same file.
-    with destination.open("xb") as f:
-        f.write(out)
-    if sha(read_file(destination)) != report["outputSha256"]:
-        raise ValueError("Written output failed verification")
-    return report
+    return write_verified(destination, out, report)
+
+
+def repack(plain, template, codec_path=None, provider=None):
+    """Rebuild an inner ASAV from a JSAV and its matching original ASAV template."""
+    sections = validate_plain(plain)
+    if kind(template) != "ASAV":
+        raise ValueError("An original ASAV template is required")
+    provider = provider or codec(codec_path)
+    original = decode(template, provider=provider)
+    # Reject incompatible section layouts. A matching layout alone does not establish
+    # save identity; the caller must supply the actual corresponding original.
+    if list(sections) != list(validate_plain(original)):
+        raise ValueError("JSAV section layout differs from the original ASAV")
+    if plain == original:
+        out = template
+    else:
+        out, ok = provider.encrypt_save(plain, template, log=lambda _: None)
+        if not ok or kind(out) != "ASAV" or decode(out, provider=provider) != plain:
+            raise ValueError("ASAV encryption round-trip verification failed")
+    return out, {"format": "ASAV", "originalSha256": sha(template), "jsavSha256": sha(plain),
+                 "outputSha256": sha(out), "changed": plain != original, "verified": True}
 
 
 def main():
@@ -152,9 +189,25 @@ def main():
     s.add_argument("destination")
     s.add_argument("edits", help="JSON file containing existing savedit edits")
     s.add_argument("--format", choices=["ASAV", "JSAV"])
+    s = sub.add_parser("extract", help="Extract verified JSAV from an original inner ASAV")
+    s.add_argument("source")
+    s.add_argument("destination")
+    s = sub.add_parser("repack", help="Rebuild an inner ASAV with its corresponding original template")
+    s.add_argument("source", help="Edited JSAV")
+    s.add_argument("template", help="Matching original ASAV")
+    s.add_argument("destination")
     a = parser.parse_args()
     if a.command == "inspect":
         result = inspect(read_file(a.source), a.codec)
+    elif a.command == "extract":
+        data = read_file(a.source)
+        if kind(data) != "ASAV":
+            parser.error("extract requires an inner ASAV")
+        out, report = edit(data, {}, a.codec, "JSAV")
+        result = write_verified(a.destination, out, report)
+    elif a.command == "repack":
+        out, report = repack(read_file(a.source), read_file(a.template), a.codec)
+        result = write_verified(a.destination, out, report)
     else:
         result = write_copy(a.source, a.destination, json.loads(read_file(a.edits)), a.codec, a.format)
     print(json.dumps(result, indent=2, ensure_ascii=True))
