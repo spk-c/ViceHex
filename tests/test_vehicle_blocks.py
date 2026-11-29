@@ -98,3 +98,46 @@ class VehicleBlockTests(unittest.TestCase):
         self.assertEqual(report['changed'][0]['states'][0]['name'],'headlight_l')
         self.assertEqual(report['changed'][0]['states'][0]['after'],4.0)
         self.assertEqual(compare(b,b)['changed'],[])
+
+    def test_condition_reset(self):
+        b=fixture([extended()])
+        r=v.read(b)['records'][0]
+        self.assertTrue(r['conditionResettable'])
+        result,log=v.apply(b,[dict(change(b,new=r['plate']),resetCondition=True)])
+        after=v.read(result)['records'][0]
+        self.assertTrue(after['crcValid'])
+        self.assertEqual(after['states'],[])
+        self.assertFalse(after['conditionResettable'])
+        before=vb.parse(v._payload(extended()))
+        new=vb.parse(v._payload(v._records(savedit.section(result,v.SEC))[1][0]))
+        self.assertEqual({tag:data for tag,(_,data) in new.items() if tag in vb.EMPTY_STATE},vb.EMPTY_STATE)
+        self.assertTrue(all(before[tag][1]==new[tag][1] for tag in (1,5,6,7)))
+        self.assertEqual(savedit.section(result,0x12345678),savedit.section(b,0x12345678))
+        self.assertEqual(len(log),1)
+
+    def test_normalized_reset_only(self):
+        r=extended()
+        raw=bytearray(v._payload(r))
+        pos=vb.parse(raw)[5][0]
+        struct.pack_into('<f',raw,pos,0.5)
+        r[v.BYTES]['$data']=list(raw);r[v.CRC]=zlib.crc32(raw)
+        b=fixture([r])
+        info=v.read(b)['records'][0]
+        self.assertTrue(info['normalizedResettable'])
+        result,_=v.apply(b,[dict(change(b,new=info['plate']),resetNormalized=True)])
+        new=v._payload(v._records(savedit.section(result,v.SEC))[1][0])
+        self.assertEqual(new[:pos],raw[:pos])
+        self.assertEqual(new[pos+4:],raw[pos+4:])
+        self.assertEqual(struct.unpack_from('<f',new,pos)[0],1.0)
+        self.assertFalse(v.read(result)['records'][0]['normalizedResettable'])
+
+    def test_exclusive_and_unsupported(self):
+        b=fixture([extended()])
+        for flags in ({'resetCondition':True,'repairLights':True},{'resetNormalized':1}):
+            with self.assertRaisesRegex(savedit.SaveError,'bad_request'):
+                v.apply(b,[dict(change(b),**flags)])
+        with self.assertRaisesRegex(savedit.SaveError,'read_only'):
+            v.apply(b,[dict(change(b),resetNormalized=True)])
+        simple=fixture()
+        with self.assertRaisesRegex(savedit.SaveError,'read_only'):
+            v.apply(simple,[dict(change(simple),resetCondition=True)])

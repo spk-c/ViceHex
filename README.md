@@ -44,7 +44,7 @@ If ViceHex is useful to you, consider starring the repository to follow its deve
 | Decrypted JSAV v3 | Local inspection, editing and comparison without a console or GarlicSaves account |
 | Inner ASAV v1 (PS5) | Experimental local file editing with a separately supplied verified codec |
 
-Xbox / VIctory support targets exported story-save files, not direct access to an Xbox console, Xbox cloud saves or encrypted profile containers. The local development workflow has been tested on an actual VIctory save at the file level; in-game loading and cross-platform gameplay compatibility are not yet verified. These development features may not be included in the currently downloadable release. Work on copies and retain the original save.
+Xbox / VIctory support targets exported story-save files, not direct access to an Xbox console, Xbox cloud saves or encrypted profile containers. A full real-world VIctory backup with three story slots passed import, edit, re-encode and export verification; the maintainer also reported a successful practical test. General in-game compatibility and cross-platform conversion loading remain experimental. The currently downloadable release may predate these features. Work on copies and retain the original save.
 
 ## See ViceHex in action
 
@@ -167,7 +167,7 @@ Local analysis of decrypted JSAV files works offline. The normal encrypted PS5 s
 
 ### Can I edit Xbox or VIctory saves?
 
-Yes, in the development preview for local exported Xbox / VIctory ASAV v2 story saves. Editing and re-encoding require the separately supplied verified codec. There is no direct Xbox console or cloud transfer, and in-game loading has not yet been verified. See the [offline file workflow](docs/OFFLINE_FILES.md).
+Yes, the source preview supports local exported Xbox / VIctory ASAV v2 story saves and complete title-directory backup ZIPs. Editing and re-encoding require the separately supplied verified codec. There is no direct Xbox console or cloud transfer; general in-game compatibility remains experimental. See the [offline file workflow](docs/OFFLINE_FILES.md).
 
 ### Does it work with GTA Online or other platforms?
 

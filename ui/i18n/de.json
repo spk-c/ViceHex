@@ -1,4 +1,9 @@
 {
+"Edit plates and test vehicle-state resets separately. Plate and light edits have reported PS5 success. Condition reset and the fuel candidate are unverified experiments. Keep an untouched backup.": "Kennzeichen bearbeiten und Fahrzeugzustände einzeln testen. Kennzeichen und Leuchten wurden erfolgreich auf PS5 getestet (Nutzermeldung). Zustandsrücksetzung und Tank-Kandidat sind unbestätigte Experimente. Unveränderte Sicherung behalten.",
+"Experimental full condition reset": "Experimentelle Zustandsrücksetzung",
+"Replace blocks 2, 3, 4, 8 and 9 with the observed empty profile. May affect more than damage. Not PS5-tested.": "Blöcke 2, 3, 4, 8 und 9 auf das beobachtete leere Profil setzen. Kann mehr als Schäden betreffen. Nicht auf PS5 getestet.",
+"Experimental fuel candidate": "Experimenteller Tank-Kandidat",
+"Fuel meaning not confirmed. Test separately.": "Bedeutung als Tankfüllstand unbestätigt. Separat testen.",
 "Inspect vehicle records, edit license plates and experimentally reset observed light-state values. Model changes, tuning, fuel and other repairs remain read-only. Keep an untouched backup. Initial PS5 success reported for both edits; save/reload persistence is unverified.": "Fahrzeugdatensätze ansehen, Kennzeichen bearbeiten und versuchsweise gespeicherte Leuchtenwerte zurücksetzen. Modellwechsel, Tuning, Tank und andere Reparaturen bleiben schreibgeschützt. Unveränderte Sicherung behalten. Beide Änderungen auf einer PS5 erfolgreich gemeldet; dauerhafte Speicherung nach erneutem Laden noch nicht bestätigt.",
 "Experimental light repair": "Experimentelle Leuchtenreparatur",
 "Read-only plate field": "Kennzeichen schreibgeschützt",

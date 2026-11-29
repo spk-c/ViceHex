@@ -86,4 +86,44 @@ def inspect(blocks):
     return {'layout':'extended' if 8 in blocks else 'simple',
             'blocks':[{'tag':tag,'bytes':len(data)} for tag,(_,data) in blocks.items()],
             'partCount':count,'states':states,
-            'lightCandidates':len(light_candidates(blocks))}
+            'lightCandidates':len(light_candidates(blocks)),
+            'conditionCandidate':condition_candidate(blocks),
+            'normalizedState': (struct.unpack_from('<f',blocks[5][1])[0] if normalized_candidate(blocks) else None)}
+
+# Exact empty state shapes observed together in four extended records.
+# They are not yet proven to cover every form of damage.
+EMPTY_STATE = {2:bytes(16), 3:bytes(4), 4:bytes(4), 8:bytes(4), 9:bytes(4)}
+DAMAGE_NAMES = {'engine','bodyshell','fueltank','windscreen','bonnet','boot',
+                'bumperf','bumperr','wingrf','exhaust','hull'} | set(LIGHTS)
+
+
+def condition_candidate(blocks):
+    if 8 not in blocks:
+        return False
+    return (any(NAMES.get(h) in DAMAGE_NAMES for h,_,_ in part_states(blocks))
+            and any(blocks[tag][1] != data for tag,data in EMPTY_STATE.items()))
+
+
+def normalized_candidate(blocks):
+    if 5 not in blocks or len(blocks[5][1]) not in (12, 60, 64, 68):
+        return None
+    pos,data=blocks[5]
+    value=struct.unpack_from('<f',data)[0]
+    # Observed normalized scalar, NOT a proven fuel gauge.
+    return (pos,value) if math.isfinite(value) and 0 <= value < 1 else None
+
+
+def reset_condition(data):
+    blocks=parse(data)
+    if not condition_candidate(blocks):
+        raise ValueError('unsupported condition reset')
+    result=bytearray(data[:26])
+    for tag,(_,payload) in blocks.items():
+        payload=EMPTY_STATE.get(tag,payload)
+        result+=struct.pack('<III',tag,len(payload),int(tag in (3,4,5)))+payload
+    result+=data[-12:]
+    struct.pack_into('<I',result,0,len(result))
+    actual=parse(result)
+    if any(actual[tag][1] != EMPTY_STATE.get(tag,payload) for tag,(_,payload) in blocks.items()):
+        raise ValueError('condition verification')
+    return bytes(result)

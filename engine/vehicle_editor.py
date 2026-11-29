@@ -2,7 +2,7 @@
 """Vehicle record inspection and narrowly scoped experimental plate edits.
 
 Outer CRC32 and complete block framing are verified before writes.
-Only plates and a narrow observed light-state reset are supported.
+Plates and explicitly experimental condition/state resets are supported.
 """
 import json
 import re
@@ -118,6 +118,8 @@ def read_text(text):
             if blocks is not None and entry['crcValid']:
                 entry.update(vb.inspect(blocks))
                 entry['repairable'] = counts[ident] == 1 and bool(entry['lightCandidates'])
+                entry['conditionResettable'] = counts[ident] == 1 and bool(entry['model']) and entry['conditionCandidate']
+                entry['normalizedResettable'] = counts[ident] == 1 and bool(entry['model']) and entry['normalizedState'] is not None
             plate = _plate(data)
             if plate is not None:
                 pos, value = plate
@@ -164,10 +166,15 @@ def apply(b, changes):
             if not row or any(change.get(k) != row[k] for k in ('id', 'crc')) or change.get('value') != row['plate']:
                 raise fl.FeatureError('stale_item')
             repair = change.get('repairLights', False)
-            if type(repair) is not bool:
+            condition = change.get('resetCondition', False)
+            normalized = change.get('resetNormalized', False)
+            if any(type(x) is not bool for x in (repair, condition, normalized)) or sum((repair, condition, normalized)) > 1:
                 raise fl.FeatureError('bad_request')
+            if condition and not row.get('conditionResettable') or normalized and not row.get('normalizedResettable'):
+                raise fl.FeatureError('read_only')
+            reset = repair or condition or normalized
             new = change.get('newValue')
-            if not row['editable'] and not (repair and new == row['plate']):
+            if not row['editable'] and not (reset and new == row['plate']):
                 raise fl.FeatureError('read_only')
             if repair and not row.get('repairable'):
                 raise fl.FeatureError('read_only')
@@ -175,7 +182,7 @@ def apply(b, changes):
                 raise fl.FeatureError('bad_value')
             if isinstance(new, str):
                 new = new.rstrip(' ')
-            if new == row['plate'] and not repair:
+            if new == row['plate'] and not reset:
                 continue
             data = _payload(rows[i])
             blocks = vb.parse(data)
@@ -191,11 +198,25 @@ def apply(b, changes):
                     struct.pack_into('<f', edited, pos, 4.0)
                     log.append({'what': 'vehicle', 'label': vb.NAMES[h] + ' (' + name + ')',
                                 'from': old, 'to': 4.0})
+            if condition:
+                edited = bytearray(vb.reset_condition(bytes(edited)))
+                log.append({'what':'vehicle','label':'Experimental condition reset ('+name+')',
+                            'from':'stored state blocks','to':'observed empty profile'})
+            if normalized:
+                pos, old = vb.normalized_candidate(blocks)
+                struct.pack_into('<f', edited, pos, 1.0)
+                log.append({'what':'vehicle','label':'Block 5 normalized state (fuel candidate) ('+name+')',
+                            'from':old,'to':1.0})
             crc = zlib.crc32(edited)
-            # Replace only changed array scalars and the CRC.
-            for pos, (before, after) in enumerate(zip(data, edited)):
-                if before != after:
-                    text = je.put(text, PATH + (i, BYTES, '$data', pos), str(after).encode('ascii'))
+            # The condition reset can change the payload length. Preserve the
+            # surrounding JSON exactly; replace only this array and its CRC.
+            if len(data) != len(edited):
+                text = je.put(text, PATH + (i, BYTES, '$data'),
+                              json.dumps(list(edited), separators=(',', ':')).encode('ascii'))
+            else:
+                for pos, (before, after) in enumerate(zip(data, edited)):
+                    if before != after:
+                        text = je.put(text, PATH + (i, BYTES, '$data', pos), str(after).encode('ascii'))
             text = je.put(text, PATH + (i, CRC), str(crc).encode('ascii'))
             expected_rows[i][BYTES]['$data'] = list(edited)
             expected_rows[i][CRC] = crc
