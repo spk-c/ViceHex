@@ -28,7 +28,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] Research actual checking limit upgrades and missing account/wallet creation (do not use Family Savings boxes as checking funds).
 - [x] Inventory: experimental missing ordinary ammo additions with observed donor rows and owned matching weapons (synthetic tests only).
 - [x] Read-only registered inventory overview for consumables, tools, wardrobe and vehicles.
-- [ ] PS5 validation of missing-ammo additions; validate new consumable/tool entries and capacity rules.
+- [x] Experimental consumable quantity edits and donor-backed missing pocket items; parachute addition covered by synthetic tests.
+- [ ] PS5 validation of missing-ammo, consumable and parachute edits; verify usable capacities and other tools.
 - [x] Vehicle editor: identify outer CRC32 and implement experimental plate edits for validated simple records.
 - [x] Parse both observed vehicle block layouts and add experimental light-state reset and component inspection.
 - [x] Initial PS5 success for plate editing and light-state reset (maintainer report, 2026-11-29).

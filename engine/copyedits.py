@@ -156,6 +156,8 @@ def translate(src, dst, edits):
         out['guns'] = g
     for c in edits.get('raw') or []:
         skipped.append({'part': 'raw', 'label': _label(c, 'Save data'), 'why': 'raw'})
+    for c in edits.get('inventoryItems') or []:
+        skipped.append({'part':'inventoryItems','label':_label(c,'Inventory item'),'why':'raw'})
     for c in edits.get('appearance') or []:
         skipped.append({'part': 'appearance', 'label': _label(c, 'Appearance'), 'why': 'raw'})
     for c in edits.get('vehicles') or []:

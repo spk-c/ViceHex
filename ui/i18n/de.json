@@ -1,4 +1,12 @@
 {
+"Consumables & tools": "Verbrauchsgüter und Werkzeuge",
+"Edit supported existing quantities, or add missing pocket items and a parachute when the other character has a matching registered entry. Limits are observed quantities, not proven capacities. Keep an untouched backup; not tested in-game.": "Unterstützte Mengen bearbeiten oder fehlende Taschenartikel und einen Fallschirm ergänzen, wenn der andere Charakter einen passenden registrierten Eintrag besitzt. Grenzen entsprechen beobachteten Mengen, nicht bestätigten Kapazitäten. Unveränderte Sicherung behalten; nicht im Spiel getestet.",
+"Read-only registered entries. Quantities are stored values, not verified usable capacity. Supported experimental edits are listed separately above.": "Registrierte Einträge, schreibgeschützt. Mengen sind gespeicherte Werte, keine bestätigten Kapazitäten. Unterstützte experimentelle Änderungen stehen separat darüber.",
+"Existing registered quantity": "Vorhandene registrierte Menge",
+"Missing · matching donor entry": "Fehlend · passender Referenzeintrag",
+"No supported edits for this character.": "Keine unterstützten Änderungen für diesen Charakter.",
+"No supported consumable or tool edits in this save.": "Keine unterstützten Verbrauchsgüter- oder Werkzeugänderungen in diesem Spielstand.",
+"The inventory layout could not be validated.": "Inventarstruktur konnte nicht validiert werden.",
 "Save position": "Speicherposition",
 "Experimental save position": "Experimentelle Speicherposition",
 "Change the stored spawn coordinates and move the paired player position by the same offset. This is not a live teleport. Only use known safe ground coordinates in a disposable free-roam save. Terrain, missions and in-game loading are not verified.": "Gespeicherte Spawn-Koordinaten und zugehörige Spielerposition um denselben Abstand verschieben. Kein Live-Teleport. Nur bekannte sichere Bodenkoordinaten in einer entbehrlichen Freeroam-Spielstandkopie nutzen. Gelände, Missionen und Laden im Spiel sind nicht validiert.",

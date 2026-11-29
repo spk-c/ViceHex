@@ -322,6 +322,10 @@ def apply(b, edits):
     and armour, player.py's 'lucia', 'jason' and 'relationship', levels.py's 'levels', growth.py's 'growth' and fog.py's
     'fog'."""
     b, log = _apply_core(b, edits)
+    if edits.get('inventoryItems'):
+        import consumables
+        b, ilog = consumables.apply(b, edits['inventoryItems'])
+        log += ilog
     if edits.get('appearance'):
         import appearance_editor
         b, alog = appearance_editor.apply(b, edits['appearance'])

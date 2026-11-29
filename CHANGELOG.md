@@ -2,6 +2,9 @@
 
 ## 1.38.1 (preview)
 
+- Add experimental existing consumable quantity edits within observed bounds and donor-backed additions of pocket items and a parachute; retain read-only unsupported items.
+- Add three inventory regression tests and four responsive browser checks; preserve registered inventory structure and unrelated sections.
+
 - Add atomic import of verified ViceHex multi-save archives and updated cross-platform documentation.
 
 - Document the maintainer-reported successful PS5-to-VIctory in-game conversion and v1.38.0 availability; retain compatibility caveats.

@@ -73,7 +73,7 @@ The converter retains destination slot metadata and verifies the decoded result 
 | Story cheats | Unlock entries for the 61 mapped story-mode cheats |
 | Map discovery | Reveal supported fog-of-war regions |
 | Completion | Stunts, activities, challenges, collectibles, vehicles and more |
-| Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only) |
+| Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only); separate experimental consumable quantity and donor-backed pocket item/parachute edits in current source |
 | Vehicle Editor | Inspect CRC32, model hashes and component states; experimental plate and light-state edits in supported records (initial PS5 success reported; persistence unverified); [research](docs/VEHICLE_RESEARCH.md) |
 | Save data | Inspect decrypted sections and edit supported values |
 | Local research | Compare JSAV / ASAV files, explore unknown hashes and inspect binary data |
