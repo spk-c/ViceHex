@@ -1,8 +1,8 @@
 # Copyright (C) 2026 ViceHex contributors. GPL-3.0; see LICENSE.
 """Vehicle record inspection and narrowly scoped experimental plate edits.
 
-Outer CRC32 is verified independently of the payload structure. No model,
-damage, fuel or other binary fields may be written through this module.
+Outer CRC32 and complete block framing are verified before writes.
+Only plates and a narrow observed light-state reset are supported.
 """
 import json
 import re
@@ -16,6 +16,7 @@ import itemnames
 import jsonedit as je
 import money
 import vehicles_compendium
+import vehicle_blocks as vb
 
 SEC = 0x7e56d644
 PATH = (fl.CODE, fl.key(SEC), fl.key('vehicles'))
@@ -110,12 +111,20 @@ def read_text(text):
                 model = struct.unpack_from('<I', data, 20)[0]
                 entry.update(modelHash=f'{model:08x}', model=MODELS.get(model))
                 entry['label'] = LABELS.get(entry['model'], entry['model'])
+            try:
+                blocks = vb.parse(data)
+            except ValueError:
+                blocks = None
+            if blocks is not None and entry['crcValid']:
+                entry.update(vb.inspect(blocks))
+                entry['repairable'] = counts[ident] == 1 and bool(entry['lightCandidates'])
             plate = _plate(data)
             if plate is not None:
                 pos, value = plate
                 entry['plate'] = value.decode('ascii').rstrip(' \x00')
                 entry['editable'] = (entry['crcValid'] and counts[ident] == 1
-                                     and _simple(data, pos) and PLATE.fullmatch(value) is not None)
+                                     and blocks is not None and blocks[7][0] == pos
+                                     and PLATE.fullmatch(value) is not None)
         out.append(entry)
     return {'records': out, 'risk': 'experimental'}
 
@@ -154,37 +163,49 @@ def apply(b, changes):
             row = info.get(i)
             if not row or any(change.get(k) != row[k] for k in ('id', 'crc')) or change.get('value') != row['plate']:
                 raise fl.FeatureError('stale_item')
-            if not row['editable']:
-                raise fl.FeatureError('read_only')
+            repair = change.get('repairLights', False)
+            if type(repair) is not bool:
+                raise fl.FeatureError('bad_request')
             new = change.get('newValue')
-            if not isinstance(new, str) or not re.fullmatch(r'[A-Z0-9 ]{1,8}', new) or not re.search(r'[A-Z]', new):
+            if not row['editable'] and not (repair and new == row['plate']):
+                raise fl.FeatureError('read_only')
+            if repair and not row.get('repairable'):
+                raise fl.FeatureError('read_only')
+            if new != row['plate'] and (not isinstance(new, str) or not re.fullmatch(r'[A-Z0-9 ]{1,8}', new) or not re.search(r'[A-Z]', new)):
                 raise fl.FeatureError('bad_value')
-            new = new.rstrip(' ')
-            if new == row['plate']:
+            if isinstance(new, str):
+                new = new.rstrip(' ')
+            if new == row['plate'] and not repair:
                 continue
             data = _payload(rows[i])
-            pos, _ = _plate(data)
-            padded = new.ljust(8).encode('ascii')
-            edited = data[:pos] + padded + data[pos+8:]
+            blocks = vb.parse(data)
+            edited = bytearray(data)
+            name = row.get('label') or row['id']
+            if new != row['plate']:
+                pos = blocks[7][0]
+                edited[pos:pos+8] = new.ljust(8).encode('ascii')
+                log.append({'what': 'vehicle', 'label': 'License plate (' + name + ')',
+                            'from': row['plate'], 'to': new})
+            if repair:
+                for h, old, pos in vb.light_candidates(blocks):
+                    struct.pack_into('<f', edited, pos, 4.0)
+                    log.append({'what': 'vehicle', 'label': vb.NAMES[h] + ' (' + name + ')',
+                                'from': old, 'to': 4.0})
             crc = zlib.crc32(edited)
-            # Replace only the eight scalar values and the CRC. Do not
-            # reserialize the rest of the vehicle section or the JSAV.
-            for j, value in enumerate(padded):
-                path = PATH + (i, BYTES, '$data', pos+j)
-                if data[pos+j] != value:
-                    text = je.put(text, path, str(value).encode('ascii'))
+            # Replace only changed array scalars and the CRC.
+            for pos, (before, after) in enumerate(zip(data, edited)):
+                if before != after:
+                    text = je.put(text, PATH + (i, BYTES, '$data', pos), str(after).encode('ascii'))
             text = je.put(text, PATH + (i, CRC), str(crc).encode('ascii'))
             expected_rows[i][BYTES]['$data'] = list(edited)
             expected_rows[i][CRC] = crc
-            log.append({'what': 'vehicle', 'label': 'License plate (' + (row.get('label') or row['id']) + ')',
-                        'from': row['plate'], 'to': new})
         if not log:
             return b, []
         actual, _ = _records(text)
         if actual != expected:
             raise fl.FeatureError('verify_failed')
         reread = {r['row']: r for r in read_text(text)['records']}
-        if any(not reread[i]['crcValid'] or not reread[i]['editable'] for i in seen):
+        if any(not reread[i]['crcValid'] or not reread[i].get('layout') for i in seen):
             raise fl.FeatureError('verify_failed')
         save.set_text(SEC, text)
         result = save.build()

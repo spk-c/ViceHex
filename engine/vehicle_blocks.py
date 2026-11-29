@@ -1,0 +1,89 @@
+# Copyright (C) 2026 ViceHex contributors. GPL-3.0; see LICENSE.
+"""Bounded parser for the two observed vehicle block layouts.
+
+Block semantics are hypotheses unless independently validated. The numeric
+part-state table is not a fuel gauge; fueltank is a component name.
+"""
+import math
+import struct
+
+import money
+
+LIGHTS = ('headlight_l', 'headlight_r', 'taillight_l', 'taillight_r', 'taillight_m',
+          'brakelight_l', 'brakelight_r', 'indicator_lf', 'indicator_rf',
+          'indicator_lr', 'indicator_rr', 'reversinglight_l', 'reversinglight_r')
+NAMES = {money.joaat(n): n for n in LIGHTS + ('engine', 'bodyshell', 'fueltank',
+         'windscreen', 'boot', 'bonnet', 'bumperf', 'bumperr', 'wingrf', 'exhaust', 'hull', 'console')}
+LIGHT_IDS = {money.joaat(n) for n in LIGHTS}
+
+
+def parse(data):
+    """Return {tag: (payload offset, payload bytes)} for a complete known record."""
+    if len(data) < 70 or struct.unpack_from('<IIII', data) != (len(data), 0, 10, 1):
+        raise ValueError('vehicle header')
+    pos = 26
+    blocks = {}
+    while pos + 12 <= len(data):
+        tag, size, flags = struct.unpack_from('<III', data, pos)
+        if tag == 0xffffffff:
+            if pos + 12 != len(data) or data[-4:] != b'\0'*4:
+                raise ValueError('vehicle trailer')
+            break
+        if tag not in range(1, 10) or tag in blocks or flags != int(tag in (3, 4, 5)):
+            raise ValueError('vehicle block')
+        start = pos + 12
+        if size > len(data) - start - 12:
+            raise ValueError('vehicle block length')
+        blocks[tag] = (start, data[start:start+size])
+        pos = start + size
+    else:
+        raise ValueError('missing vehicle trailer')
+    if tuple(blocks) not in ((1, 7), tuple(range(1, 10))):
+        raise ValueError('unknown vehicle layout')
+    if len(blocks[7][1]) != 8:
+        raise ValueError('plate block')
+    parts = blocks[1][1]
+    if len(parts) < 4 or 4 + 4*struct.unpack_from('<I',parts)[0] != len(parts):
+        raise ValueError('part block count')
+    if 8 in blocks:
+        part_states(blocks)
+        if len(blocks[6][1]) != 12:
+            raise ValueError('block 6 length')
+    return blocks
+
+
+def part_states(blocks):
+    if 8 not in blocks:
+        return []
+    start, data = blocks[8]
+    if len(data) < 4 or 4 + 8*struct.unpack_from('<I',data)[0] != len(data):
+        raise ValueError('part state count')
+    rows = []
+    seen = set()
+    for pos in range(4, len(data), 8):
+        h, value = struct.unpack_from('<If', data, pos)
+        if h in seen or not math.isfinite(value):
+            raise ValueError('duplicate/nonfinite part state')
+        seen.add(h)
+        rows.append((h, value, start+pos+4))
+    return rows
+
+
+def light_candidates(blocks):
+    rows = [(h,v,p) for h,v,p in part_states(blocks) if h in LIGHT_IDS]
+    # Require a full-valued reference light in this exact record. Do not
+    # infer capacities for other component types, or insert absent entries.
+    if not rows or any(not 0 <= v <= 4 for _,v,_ in rows) or not any(v == 4 for _,v,_ in rows):
+        return []
+    return [(h,v,p) for h,v,p in rows if v < 4]
+
+
+def inspect(blocks):
+    components = blocks[1][1]
+    count = struct.unpack_from('<I',components)[0]
+    states = [{'hash':f'{h:08x}','name':NAMES.get(h),'value':v}
+              for h,v,_ in part_states(blocks)]
+    return {'layout':'extended' if 8 in blocks else 'simple',
+            'blocks':[{'tag':tag,'bytes':len(data)} for tag,(_,data) in blocks.items()],
+            'partCount':count,'states':states,
+            'lightCandidates':len(light_candidates(blocks))}

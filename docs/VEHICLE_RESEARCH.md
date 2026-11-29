@@ -17,3 +17,19 @@ The local read-only corpus audit reported 104/104 valid CRCs and 68/68 eligible 
 ## Remaining work
 
 Use disposable story slots and retain an untouched backup. Confirm that the edited plate loads, displays and persists after saving again on a PS5. Collect controlled before/after saves for fuel, damage, repair and tuning to identify their actual fields and any mirrors. Model swaps and new vehicle creation need verified model-specific payloads and inventory/garage references; no arbitrary binary patching or speculative writes are supported.
+
+## Follow-up: structured vehicle blocks
+
+All 34 distinct records parse as a 26-byte header, numbered blocks (each with uint32 tag, length, flags) and a 12-byte trailer. Two layouts are observed: tags 1 and 7 (23 distinct records) or tags 1 through 9 (11). The block flags are 1 for tags 3–5 and 0 otherwise. Tag 1 holds a count and that many uint32 words; local hash lookups resolve candidates including rims, tyres, spoilers and other components. Across repeated IDs this list stays unchanged; it is not proven to represent equipped tuning choices. Tag 7 is the eight-byte plate field. Tag 8 is a count followed by hash/float32 pairs. Known names include engine, bodyshell, fueltank and lights. These are stored component values, not verified health percentages or fuel volume.
+
+Tag 2 contains arrays of floats in some extended records. Tags 3 and 4 can hold further component hashes or data. Tags 5 and 6 contain variable state and candidate appearance-related values; their semantics are unknown. Do not equate a normalized float with fuel or the first bytes of tag 6 with paint colours.
+
+The editor now validates complete framing and permits plates in both known layouts, retaining the existing ASCII and CRC guards. It also exposes a separately selected experimental light reset: only already present, recognized lamp hashes in tag 8 with values within 0..4, and at least one other lamp at 4.0 in the same record. Lower existing lamp values are set to 4.0. Other entries are untouched. This observed reference is not a proven repair maximum. No whole-car repair, engine-health, fuel, paint or model replacement is claimed. The header, unknown fields, other blocks and other sections remain unchanged except the intended bytes and CRC.
+
+Local corpus recheck: 104/104 records parsed, 100 eligible plate fields, one eligible light-reset record. One extended plate edit and one four-component light reset were verified in memory with valid CRCs and byte-identical unrelated sections. The source saves were never modified. No PS5 load/reload has been performed.
+
+For controlled before/after experiments, use:
+```sh
+python tools/compare_vehicles.py before.jsav after.jsav
+```
+The read-only comparison matches unique record IDs and model hashes, reports changed byte ranges within equal-sized blocks and changed component values. It cannot write saves. To establish a field, change exactly one thing in a disposable game save, then compare the original and new decrypted JSAV. Retain private reports locally.

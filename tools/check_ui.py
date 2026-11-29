@@ -33,6 +33,9 @@ window.addEventListener('DOMContentLoaded',()=>{
       assert(query('[data-plate="0"]')?.value==='VICEHEX','plate draft set');
       assert(document.querySelectorAll('[data-plate]').length===1,'unsupported record read-only');
       assert(query('#pending')&&!query('#pending').hidden,'pending review shown');
+      assert(query('[data-repair-lights="0"]')?.checked,'light reset draft selected');
+      assert(query('.vehicle-inspector')?.textContent.includes('headlight_l'),'stored components shown');
+      assert(query('#pending .review')?.textContent.includes('Experimental light repair'),'repair listed in review');
       assert(query('.section-head .risk.caution'),'experimental warning visible');
     }else if(profile==='missing-ammo'){
       assert(query('#tab-ammo')?.getAttribute('aria-selected')==='true','ammo selected');

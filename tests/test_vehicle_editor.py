@@ -18,7 +18,15 @@ def record(ident=1, plate=b'ABC 123 ', extended=False, version=1):
     raw=bytearray(n)
     struct.pack_into('<IIII',raw,0,n,0,10,1)
     struct.pack_into('<I',raw,20,v.money.joaat('ganado'))
-    struct.pack_into('<I',raw,30,90)
+    struct.pack_into('<III',raw,26,1,90,0)
+    # A valid simple block needs a count and exactly that many uint32 words.
+    # Use 92 bytes for the block, making the full record 162 bytes.
+    if not extended:
+        raw.extend(b'\0\0')
+        n=len(raw)
+        struct.pack_into('<I',raw,0,n)
+        struct.pack_into('<III',raw,26,1,92,0)
+        struct.pack_into('<I',raw,38,22)
     pos=n-20
     raw[pos-12:pos]=v.MARKER
     raw[pos:pos+8]=plate

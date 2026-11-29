@@ -1,4 +1,11 @@
 {
+"Inspect vehicle records, edit license plates and experimentally reset observed light-state values. Model changes, tuning, fuel and other repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.": "Fahrzeugdatensätze ansehen, Kennzeichen bearbeiten und versuchsweise gespeicherte Leuchtenwerte zurücksetzen. Modellwechsel, Tuning, Tank und andere Reparaturen bleiben schreibgeschützt. Unveränderte Sicherung behalten; noch nicht auf PS5 getestet.",
+"Experimental light repair": "Experimentelle Leuchtenreparatur",
+"Read-only plate field": "Kennzeichen schreibgeschützt",
+"Vehicle structure": "Fahrzeugstruktur",
+"Stored component values, not verified health or fuel levels.": "Gespeicherte Komponentenwerte, keine bestätigten Zustands- oder Tankanzeigen.",
+"Stored value": "Gespeicherter Wert",
+"Component": "Komponente",
 "Vehicle editor": "Fahrzeugeditor",
 "Inspect saved vehicle records and edit license plates in supported records. Model changes, tuning, fuel and repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.": "Gespeicherte Fahrzeuge ansehen und Kennzeichen in unterstützten Datensätzen bearbeiten. Modellwechsel, Tuning, Tank und Reparaturen bleiben schreibgeschützt. Unveränderte Sicherung behalten; noch nicht auf PS5 getestet.",
 "CRC valid": "CRC gültig",

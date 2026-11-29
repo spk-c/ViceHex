@@ -22,7 +22,7 @@ const demoValue=profile==='stash'?'2000':profile==='empty-bank'?'12000':'50000';
 const ammoDetail={file,featured:[],weapons:[],ammo:[
  {inv:1,idx:1,type:'pistol',label:'Pistol ammo',value:10,full:100,max:100},
  {inv:0,idx:-194, type:'pistol',label:'Pistol ammo',value:0,full:100,max:100,missing:true}
-],vehicles:{records:[{row:0,id:'12345678',crc:'abcdef12',crcValid:true,model:'ganado',modelHash:'cb84df29',bytes:610,plate:'DEMO 123',editable:true},{row:1,id:'23456789',crc:'abcdef34',crcValid:true,model:'comet7',modelHash:'440851d8',bytes:878,plate:'DEMO 456',editable:false}]},inventory:{readOnly:true,characters:[{key:'lucia',name:'Lucia',itemsFree:1200,problem:null,categories:{consumables:[{id:'69bc5388',slot:'12345678',quantity:2,label:'Demo water',name:'consumable_drink_water_bottle_001'}],tools:[],wardrobe:[],vehicles:[]}}]}};
+],vehicles:{records:[{row:0,id:'12345678',crc:'abcdef12',crcValid:true,model:'ganado',modelHash:'cb84df29',bytes:610,plate:'DEMO 123',editable:true,layout:'extended',partCount:10,blocks:[{tag:1,bytes:44},{tag:8,bytes:28}],states:[{hash:'8f403980',name:'headlight_l',value:2.7489},{hash:'e7acea50',name:'headlight_r',value:4}],repairable:true,lightCandidates:1},{row:1,id:'23456789',crc:'abcdef34',crcValid:true,model:'comet7',modelHash:'440851d8',bytes:878,plate:'DEMO 456',editable:false}]},inventory:{readOnly:true,characters:[{key:'lucia',name:'Lucia',itemsFree:1200,problem:null,categories:{consumables:[{id:'69bc5388',slot:'12345678',quantity:2,label:'Demo water',name:'consumable_drink_water_bottle_001'}],tools:[],wardrobe:[],vehicles:[]}}]}};
 const levels = {characters:['lucia','jason'].map(key=>({key,levels:{muscle:{value:2,max:4},cardio:{value:1,max:3},focus:{value:2,max:3}}}))};
 const realFetch=window.fetch;
 window.fetch=async (url,opts)=>{
@@ -38,6 +38,8 @@ window.addEventListener('DOMContentLoaded',()=>{
    if(profile==='vehicle'){
      const input=document.querySelector('[data-plate="0"]');
      if(input){input.value='VICEHEX';input.dispatchEvent(new Event('input',{bubbles:true}));}
+     document.querySelector('[data-repair-lights="0"]')?.click();
+     document.querySelector('[data-act="review"]')?.click();
    }else if(profile==='missing-ammo'){
      document.querySelector('[data-act="fillall"][data-scope="ammo-1"]')?.click();
      const input=document.querySelector('input[data-edit="ammo"][data-idx="-194"]');

@@ -773,7 +773,7 @@
   const worldKey = w => stable(w || {});
   const gunsKey = g => stable(Object.fromEntries(Object.entries(g || {}).filter(([, v]) => (v || []).length).map(([k, v]) => [k, [...v].sort()])));
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue]).sort());
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights]).sort());
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -926,7 +926,7 @@
           }).join('')}`}</div>`).join('')}</div>`;
   }
 
-  // A dedicated vehicle editor. Only validated plate fields are writable;
+  // A dedicated vehicle editor. Only validated plate fields and light reset are writable;
   // the source record ID and CRC are required for every edit.
   function panelVehicles(s, report) {
     const rows = report?.records || [];
@@ -934,7 +934,7 @@
     const writable = rows.filter(r => r.editable).length;
     const d = draftOf(s.file).vehicles || {};
     return `<div class="section-head"><h2>Vehicle editor</h2>${riskTag('experimental')}
-      <p>Inspect saved vehicle records and edit license plates in supported records. Model changes, tuning, fuel and repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.</p></div>
+      <p>Inspect vehicle records, edit license plates and experimentally reset observed light-state values. Model changes, tuning, fuel and other repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.</p></div>
       ${rows.length ? `<p class="note">${nf.format(rows.length)} vehicle records · ${nf.format(valid)} valid CRC32 · ${nf.format(writable)} editable plates</p>
         <div class="vehicle-grid">${rows.map(r => {
           const label = r.label || r.model || (r.modelHash ? 'Model 0x' + r.modelHash : 'Unknown vehicle');
@@ -942,7 +942,10 @@
           return `<article class="vehicle-card"><div class="vehicle-card-head"><h3 data-no-i18n>${esc(label)}</h3><span class="vehicle-check ${r.crcValid ? 'good' : 'bad'}">${r.crcValid ? 'CRC valid' : 'Unsupported / invalid CRC'}</span></div>
             <p class="note" data-no-i18n>ID: ${esc(r.id || '–')} · ${esc(r.modelHash || '–')} · ${nf.format(r.bytes || 0)} B</p>
             ${r.editable ? `<label class="vehicle-plate-label">License plate<input class="vehicle-plate" data-plate="${r.row}" type="text" maxlength="8" value="${esc(current)}" autocomplete="off" spellcheck="false" aria-invalid="false" ${running() ? 'disabled' : ''}></label>
-            <span class="was" data-plate-was="${r.row}">${draft ? 'was ' + esc(r.plate) : ''}</span><p class="note">1–8 uppercase letters, digits or spaces; at least one letter.</p>` : `<div class="vehicle-plate-read"><span>License plate</span><strong data-no-i18n>${esc(r.plate || '–')}</strong></div><p class="note">Read-only record format</p>`}
+            <span class="was" data-plate-was="${r.row}">${draft && draft.newValue !== r.plate ? 'was ' + esc(r.plate) : ''}</span><p class="note">1–8 uppercase letters, digits or spaces; at least one letter.</p>` : `<div class="vehicle-plate-read"><span>License plate</span><strong data-no-i18n>${esc(r.plate || '–')}</strong></div><p class="note">Read-only plate field</p>`}
+            ${r.repairable ? `<label class="vehicle-repair"><input type="checkbox" data-repair-lights="${r.row}" ${draft?.repairLights ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental light repair <small>Reset ${nf.format(r.lightCandidates)} existing light-state values to an observed reference of 4.0. In-game effect unconfirmed.</small></span></label>` : ''}
+            ${r.layout ? `<details class="vehicle-inspector"><summary>Vehicle structure</summary><p class="note" data-no-i18n>${esc(r.layout)} · ${nf.format(r.partCount)} component hashes · ${r.blocks.map(b=>b.tag + ':' + b.bytes).join(' / ')}</p>
+              ${r.states?.length ? `<p class="note">Stored component values, not verified health or fuel levels.</p><div class="inventory-scroll"><table class="raw"><thead><tr><th>Component</th><th>Stored value</th></tr></thead><tbody>${r.states.map(x=>`<tr><td data-no-i18n>${esc(x.name || '0x'+x.hash)}</td><td>${esc(String(Math.round(x.value*10000)/10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}</details>` : ''}
           </article>`;
         }).join('')}</div>` : '<div class="callout">No supported vehicle records in this save.</div>'}`;
   }
@@ -957,12 +960,27 @@
     const value = el.value.trimEnd();
     const ok = /^[A-Z0-9 ]{1,8}$/.test(value) && /[A-Z]/.test(value) && value.length <= 8;
     el.setAttribute('aria-invalid', String(!ok));
-    if (!ok || value === row.plate) delete d.vehicles[row.row];
-    else d.vehicles[row.row] = {row: row.row, id: row.id, crc: row.crc, value: row.plate,
-      newValue: value, label: 'License plate (' + (row.label || row.id) + ')'};
+    const repair = !!d.vehicles[row.row]?.repairLights;
+    setVehicleDraft(d, row, ok ? value : row.plate, repair);
     const was = $("[data-plate-was='" + row.row + "']");
-    if (was) was.textContent = d.vehicles[row.row] ? 'was ' + row.plate : '';
-    el.classList.toggle('changed', !!d.vehicles[row.row]);
+    if (was) was.textContent = ok && value !== row.plate ? 'was ' + row.plate : '';
+    el.classList.toggle('changed', ok && value !== row.plate);
+    renderPending(); renderCounts();
+  }
+
+  function setVehicleDraft(d, row, value, repair) {
+    d.vehicles ||= {};
+    if (value === row.plate && !repair) delete d.vehicles[row.row];
+    else d.vehicles[row.row] = {row: row.row, id: row.id, crc: row.crc, value: row.plate,
+      newValue: value, repairLights: repair, label: 'License plate (' + (row.label || row.id) + ')'};
+  }
+  function onRepairLights(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const row = S.detail[s.file]?.vehicles?.records.find(r => String(r.row) === el.dataset.repairLights);
+    if (!row?.repairable) return;
+    const d = draftOf(s.file);
+    setVehicleDraft(d, row, d.vehicles?.[row.row]?.newValue ?? row.plate, el.checked);
     renderPending(); renderCounts();
   }
 
@@ -2209,7 +2227,7 @@
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
     const gunList = Object.entries(d.guns || {}).filter(([, v]) => (v || []).length)
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null].filter(Boolean)), ...compList];
     const html = !n && s.modified && !isDirty
       ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
          <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`
@@ -2723,6 +2741,7 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.dataset.gun && el.type === 'checkbox') onGun(el);
+    if (el.dataset.repairLights !== undefined && el.type === 'checkbox') onRepairLights(el);
     if (el.id === 'cheat-flag') onCheatFlag(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);

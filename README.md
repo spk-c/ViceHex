@@ -53,7 +53,7 @@ If ViceHex is useful to you, consider starring the repository to follow its deve
 | Map discovery | Reveal supported fog-of-war regions |
 | Completion | Stunts, activities, challenges, collectibles, vehicles and more |
 | Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only) |
-| Vehicle Editor | Inspect CRC32/model hashes and experimentally edit license plates in supported records; [research](docs/VEHICLE_RESEARCH.md) |
+| Vehicle Editor | Inspect CRC32, model hashes and component states; experimental plate and light-state edits in supported records; [research](docs/VEHICLE_RESEARCH.md) |
 | Save data | Inspect decrypted sections and edit supported values |
 | Local research | Compare JSAV files, explore unknown hashes and inspect binary data |
 
