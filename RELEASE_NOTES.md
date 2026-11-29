@@ -1,4 +1,4 @@
-## ViceHex 1.37.0 — Offline file workspace (preview)
+## ViceHex 1.37.1 ? Audit and offline workspace update (preview)
 
 - Full visual editor for locally exported inner JSAV and ASAV story saves.
 - Launch with `--offline` for a loopback-only workspace at http://127.0.0.1:7284. No GarlicSaves login or console transfer is used.
@@ -8,6 +8,8 @@
 - Offline desktop launchers and verified ASAV extract/repack workflow (external pinned codec required).
 - Experimental missing ammunition and read-only registered inventory inspector.
 - Native package smoke checks for the isolated offline service.
+- Multi-save offline workspace, verified archive exports and read-only ASAV/JSAV comparison.
+- Experimental CRC-verified vehicle license-plate editing on recognized layouts.
 - Audit fixes for IPv6, signing, save-container validation, transfer framing and local import recovery. See docs/SAVE_RECOVERY.md.
 - Includes the new compact editor layout and experimental existing bed-stash / empty-bank edits from main (synthetic tests; not verified on PS5).
 

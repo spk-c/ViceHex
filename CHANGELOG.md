@@ -6,6 +6,7 @@
 - Add native package smoke tests for the isolated offline service, including file inspection and blocked console routes.
 - Include interrupted-import recovery instructions in desktop packages.
 - Include the new offline launchers and verified ASAV extract/repack workflow from main.
+- Include multi-save offline editing, verified archive exports, read-only save comparison and experimental vehicle plate editing.
 - PS5 and real ASAV end-to-end compatibility remain unverified.
 
 ## 1.37.0 (preview)
