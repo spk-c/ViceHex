@@ -1,11 +1,11 @@
-# ViceHex — GTA VI Save Editor for PS5
+# ViceHex — GTA VI Save Editor for PS5, Xbox & VIctory
 
 <p align="center">
-  <img src="assets/banner.png" alt="ViceHex GTA VI PS5 story mode save editor" width="100%">
+  <img src="assets/banner.png" alt="ViceHex GTA VI story mode save editor for PS5, Xbox and VIctory" width="100%">
 </p>
 
 <p align="center">
-  <strong>Customize your Grand Theft Auto VI story-mode save on PlayStation 5 — no jailbreak required.</strong>
+  <strong>Edit Grand Theft Auto VI story-mode saves — PS5 without jailbreak, Xbox / VIctory local file support in development.</strong>
 </p>
 
 <p align="center"><a href="README.de.md">Deutsch</a> · <a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a></p>
@@ -21,19 +21,30 @@
 
 <p align="center">
   <a href="https://github.com/spk-c/ViceHex/releases"><strong>Download ViceHex</strong></a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="#quick-start-ps5-transfer">Quick start</a> ·
   <a href="#features">Features</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="https://github.com/spk-c/ViceHex/issues">Feedback</a>
 </p>
 
-**ViceHex is a free, open-source GTA 6 save game editor for PS5 story mode.** Edit money, weapons, ammo, character stats, skills, health, armour, story cheats, map discovery and completion progress in a local browser-based editor.
+**ViceHex is a free, open-source GTA VI (GTA 6) story-mode save editor for PS5, with Xbox and VIctory local save editing in the development preview.** Edit money, weapons, ammo, character stats, skills, health, armour, story cheats, map discovery and completion progress in a local browser-based editor.
 
-ViceHex transfers saves through the PS5's built-in Data Transfer feature. No jailbroken console is required. Save decryption, encryption and transfer-key services use [GarlicSaves](https://garlicsaves.com/) with your own account. Already-decrypted JSAV files can be inspected and edited offline with the local analysis tools.
+ViceHex transfers saves through the PS5's built-in Data Transfer feature. No jailbroken console is required. Save decryption, encryption and transfer-key services use [GarlicSaves](https://garlicsaves.com/) with your own account. Already-decrypted JSAV files can be inspected and edited offline with the local analysis tools. Xbox / VIctory inner ASAV v2 editing is being integrated into the offline workspace; it does not use the PS5 transfer service.
 
 > **Preview release:** Back up your saves before experimenting. This is a story-mode editor, not an online mod menu or a guarantee of compatibility with every game update.
 
 If ViceHex is useful to you, consider starring the repository to follow its development.
+
+## Save compatibility
+
+| Save source | Support |
+|---|---|
+| PlayStation 5 | Story-mode editing and built-in Data Transfer workflow without jailbreak; GarlicSaves account required for encrypted console transfers |
+| Xbox / VIctory | Development preview: local inner ASAV v2 inspection, editing and verified re-encoding with a separately supplied pinned codec |
+| Decrypted JSAV v3 | Local inspection, editing and comparison without a console or GarlicSaves account |
+| Inner ASAV v1 (PS5) | Experimental local file editing with a separately supplied verified codec |
+
+Xbox / VIctory support targets exported story-save files, not direct access to an Xbox console, Xbox cloud saves or encrypted profile containers. The local development workflow has been tested on an actual VIctory save at the file level; in-game loading and cross-platform gameplay compatibility are not yet verified. These development features may not be included in the currently downloadable release. Work on copies and retain the original save.
 
 ## See ViceHex in action
 
@@ -72,7 +83,7 @@ Get the current desktop preview from [Latest Release](https://github.com/spk-c/V
 
 Compare the archive's SHA-256 digest with its accompanying `.sha256` file before running it. Starting with v1.36.2, each package also has a [CycloneDX Python build-environment inventory](docs/BUILD_INVENTORY.md) (`.cdx.json`). Desktop previews are not production-signed; review platform warnings rather than disabling system protections. Builds are tested in CI, but a successful build does not verify end-to-end PS5 transfers.
 
-## Quick start
+## Quick start (PS5 transfer)
 
 1. Download and extract ViceHex or [run from source](#run-from-source).
 2. Connect your PS5 and computer to the same trusted home network.
@@ -113,7 +124,7 @@ The launch scripts create an isolated Python environment and install dependencie
 
 ## Offline file workspace (experimental)
 
-Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism.
+Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism. Xbox / VIctory support in development uses exported inner ASAV v2 files and a separately supplied pinned codec; direct console or cloud transfer is not supported.
 
 ## Advanced money editing (experimental, current source)
 
@@ -150,9 +161,13 @@ ViceHex edits supported health and story cheat fields. Permanent god mode and ne
 
 Local analysis of decrypted JSAV files works offline. The normal encrypted PS5 save transfer workflow requires GarlicSaves.
 
+### Can I edit Xbox or VIctory saves?
+
+Yes, in the development preview for local exported Xbox / VIctory ASAV v2 story saves. Editing and re-encoding require the separately supplied verified codec. There is no direct Xbox console or cloud transfer, and in-game loading has not yet been verified. See the [offline file workflow](docs/OFFLINE_FILES.md).
+
 ### Does it work with GTA Online or other platforms?
 
-ViceHex targets PS5 GTA VI story-mode saves. GTA Online, PS4, Xbox and PC save compatibility are not claimed.
+ViceHex targets GTA VI story mode. GTA Online, PS4 and native PC save compatibility are not claimed.
 
 ### Is ViceHex free?
 

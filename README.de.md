@@ -1,14 +1,25 @@
-# ViceHex – GTA VI Save Editor für PS5
+# ViceHex – GTA VI Save Editor für PS5, Xbox & VIctory
 
 [English README](README.md) · [Projektwebsite](https://spk-c.github.io/ViceHex/) · [Downloads](https://github.com/spk-c/ViceHex/releases/latest)
 
 ![ViceHex GTA VI Spielstand-Editor](assets/banner.png)
 
-**ViceHex ist ein kostenloser Open-Source-Editor für GTA VI (GTA 6) Story-Modus-Spielstände auf der PlayStation 5.** Der Transfer nutzt die integrierte PS5-Datenübertragung und benötigt keinen Jailbreak.
+**ViceHex ist ein kostenloser Open-Source-Editor für GTA VI (GTA 6) Story-Modus-Spielstände auf der PS5 sowie für lokale Xbox-/VIctory-Spielstände in der Entwicklungs-Vorschau.** Der PS5-Transfer nutzt die integrierte Datenübertragung und benötigt keinen Jailbreak.
 
 ![Demo des ViceHex-Webpanels mit synthetischen Beispieldaten](assets/demo.gif)
 
 Die Demo verwendet fiktive Daten; keine Konsole ist verbunden.
+
+## Unterstützte Spielstände
+
+| Quelle | Unterstützung |
+|---|---|
+| PS5 | Story-Modus, integrierter Datentransfer ohne Jailbreak; GarlicSaves für verschlüsselte Konsolentransfers |
+| Xbox / VIctory | Entwicklungs-Vorschau: lokale ASAV-v2-Spielstände untersuchen, bearbeiten und mit separat bereitgestelltem, geprüftem Codec neu verschlüsseln |
+| Entschlüsselte JSAV v3 | Lokal untersuchen, bearbeiten und vergleichen, ohne Konsole oder GarlicSaves |
+| Innere PS5-ASAV v1 | Experimentelle lokale Bearbeitung mit separat bereitgestelltem Codec |
+
+Die Xbox-/VIctory-Bearbeitung wurde im lokalen Entwicklungsstand auf Dateiebene mit einem tatsächlichen VIctory-Spielstand getestet. Direkttransfer von einer Xbox-Konsole, Xbox-Cloud-Spielstände und erfolgreiches Laden im Spiel sind nicht verifiziert. Die aktuell veröffentlichten Downloads enthalten diese Entwicklungsfunktionen möglicherweise noch nicht. Originale sichern und nur Kopien bearbeiten.
 
 ## Funktionen
 
@@ -32,7 +43,7 @@ Lade unter [GitHub Releases](https://github.com/spk-c/ViceHex/releases/latest) d
 
 Prüfe die SHA-256-Prüfsumme. Die Windows- und macOS-Pakete sind nicht produktiv signiert; beachte die Betriebssystemwarnungen.
 
-## Spielstand bearbeiten
+## PS5-Spielstand per Datentransfer bearbeiten
 
 1. PS5 und Computer im selben vertrauenswürdigen Heimnetz verbinden.
 2. ViceHex öffnen und mit deinem eigenen GarlicSaves-Konto anmelden.
@@ -62,4 +73,4 @@ Save Garage © 2026 NotHGM. ViceHex ist eine modifizierte, nicht offizielle Vers
 
 ## Lokaler Dateimodus (Vorschau)
 
-ViceHex mit `--offline` starten. Unter http://127.0.0.1:7284 lassen sich exportierte innere JSAV-Dateien und mit separat bereitgestelltem Codec ASAV-Dateien im vollständigen Editor bearbeiten. Kein GarlicSaves-Login nötig. Der äußere PS5-Container und die Rückübertragung bleiben getrennt. Details: [Offline-Dateien](docs/OFFLINE_FILES.md).
+ViceHex mit `--offline` starten. Unter http://127.0.0.1:7284 lassen sich exportierte innere JSAV-Dateien und mit separat bereitgestelltem Codec ASAV-Dateien im vollständigen Editor bearbeiten. Kein GarlicSaves-Login nötig. Der äußere PS5-Container und die Rückübertragung bleiben getrennt. Die lokale Xbox-/VIctory-Unterstützung für exportierte innere ASAV-v2-Dateien befindet sich in der Entwicklungs-Vorschau. Details: [Offline-Dateien](docs/OFFLINE_FILES.md).
