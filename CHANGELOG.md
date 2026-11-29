@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the maintainer-reported successful PS5-to-VIctory in-game conversion and v1.38.0 availability; retain compatibility caveats.
 - Keep jobs busy until process cleanup completes, including error paths; serialize cancellation and process registration.
 - Reopen archives containing identical edited saves; validate exported archives and bound staged batch output and serialize expensive offline HTTP requests.
 - Reject unknown nonzero JSAV trailing data rather than discard it; verify full ASAV title and slot identity for edits and conversions.

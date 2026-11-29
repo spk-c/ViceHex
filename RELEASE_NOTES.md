@@ -17,7 +17,7 @@
 
 ### Compatibility
 
-A real Whiplash backup containing three story slots passed direct import, edit, re-encode and export verification, and the maintainer reported a successful practical test. General game-loading compatibility and cross-platform conversions remain experimental. No direct Xbox console/cloud transfer, GTA Online support or PS5 system-container reconstruction is provided. Encrypted PS5 console transfers still use GarlicSaves. The optional ASAV codec is not bundled. Keep untouched original backups and work on copies.
+A real Whiplash backup containing three story slots passed direct import, edit, re-encode and export verification, and the maintainer reported a successful practical test. The maintainer also reported successfully loading a PS5-to-VIctory converted story save in-game. General game-loading compatibility, the reverse direction and other cross-platform configurations remain experimental. No direct Xbox console/cloud transfer, GTA Online support or PS5 system-container reconstruction is provided. Encrypted PS5 console transfers still use GarlicSaves. The optional ASAV codec is not bundled. Keep untouched original backups and work on copies.
 
 Windows x64, Linux x64 and macOS ARM64/x64 desktop previews. See docs/OFFLINE_FILES.md and docs/SAVE_RECOVERY.md.
 
