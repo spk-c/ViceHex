@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.37.0 (preview)
+
+- Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
+- Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
+- Replace JSON string matching with a linear scanner and restrict browser download URLs.
+- Real PS5 ASAV restore and Android compatibility remain unverified.
 
 - Add experimental existing bed-stash editing and filling already-existing empty checking boxes with corroborated money mirrors.
 - Refuse ambiguous, unregistered or incompatible layouts, combined experimental money edits and automatic copying of these edits between saves.

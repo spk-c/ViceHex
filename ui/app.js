@@ -185,12 +185,12 @@
   const slotsSig = st => (st.slots || []).map(s => s.file + ':' + s.revision).join('|') + '|' + st.entryId;
   const slotOf = file => (S.state?.slots || []).find(s => s.file === file);
   const running = () => S.state?.job?.status === 'running';
-  const label = s => s.file === 'sdimg_sce_sdmemory' ? 'Autosave' : 'Manual save';
+  const label = s => S.state?.offlineOnly ? (s.format || 'Local save') : s.file === 'sdimg_sce_sdmemory' ? 'Autosave' : 'Manual save';
   const missionName = s => String(s.subtitle || s.file).replace(/^\(Autosave\)\s*/, '');
   // a slot left out of the download because it couldn't be read (state.skipped): its title, else its file's number
   const skippedName = s => s.subtitle ? missionName(s) : s.file.replace(/^sdimg_(SAVEDATA)?/, '');
   // the steps: a ViceHex from before 1.30.0 has no GarlicSaves sign-in (no state.garlic), so no Sign in step either
-  const stepsOf = st => st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
+  const stepsOf = st => st?.offlineOnly ? [['connect','Import'], ['edit','Edit'], ['send','Export']] : st?.garlic ? STEPS : STEPS.filter(([id]) => id !== 'signin');
   const stepNo = (id, st) => stepsOf(st).findIndex(([x]) => x === id) + 1;
   // pairing, downloads, saving edits and sending go through GarlicSaves: without a sign-in the page asks for one first
   const mustSignIn = st => !!(st?.garlic && !st.garlic.signedIn);
@@ -199,6 +199,12 @@
   const viewFor = st => S.manualView === 'credits' ? 'credits' : flowView(st);
   function flowView(st) {
     const job = st.job || {};
+    if (st.offlineOnly) {
+      if (!st.hasSession) return 'connect';
+      if (job.status === 'running') return job.kind === 'restore' ? 'send' : 'edit';
+      const mv = S.manualView === 'credits' ? S.beforeCredits : S.manualView;
+      return ['connect','edit','send'].includes(mv) ? mv : 'edit';
+    }
     if (job.status === 'running') return {pair: 'pair', download: 'download', patch: 'edit', restore: 'send', upload: 'send'}[job.kind] || 'edit';
     const ok = id => available(id, st), mv = S.manualView === 'credits' ? S.beforeCredits : S.manualView;   // under Image credits: the step it was opened from
     if (mv && ok(mv)) return mv;
@@ -211,6 +217,7 @@
   }
 
   function available(id, st) {
+    if (st.offlineOnly) return id === 'connect' || (['edit','send'].includes(id) && st.hasSession);
     return {connect: true, signin: !!st.garlic, pair: !!st.console, download: !!(st.console && st.paired), edit: !!st.hasSession, send: !!st.hasSession}[id];
   }
 
@@ -262,7 +269,9 @@
     const msg = {pair: 'PS5 paired. Next: download your save.', download: 'Save downloaded. Pick what to change.',
                  patch: 'Edits saved. Send the save back when you’re done.',
                  restore: 'Originals are back in place. Send them to the PS5 to undo your edits.', upload: 'Save sent to the PS5.'}[job.kind];
-    if (job.kind === 'patch') passed('Edits saved', 'Ready to send back to your PS5');
+    if (S.state?.offlineOnly && job.kind === 'patch') passed('Edits verified', 'Ready to download the local copy');
+    else if (S.state?.offlineOnly && job.kind === 'restore') toast('Original restored locally.');
+    else if (job.kind === 'patch') passed('Edits saved', 'Ready to send back to your PS5');
     else if (job.kind === 'upload') passed('Save delivered', 'Load it in GTA VI to check your changes');
     else if (msg) toast(msg);
     if (job.kind === 'pair' || job.kind === 'download') S.manualView = null;
@@ -298,6 +307,11 @@
 
   function renderStatus() {
     const st = S.state || {};
+    if (st.offlineOnly) {
+      const html = '<span class="pill"><span class="dot ' + (S.offline ? 'bad' : 'ok') + '"></span>' + (S.offline ? 'Editor service not answering' : 'Local files · Offline') + '</span>';
+      if (statusEl.dataset.html !== html) { statusEl.innerHTML = html; statusEl.dataset.html = html; }
+      return;
+    }
     const c = st.console;
     const net = st.network;
     const g = st.garlic;
@@ -416,6 +430,16 @@
   const empty = (text, icon, action = '') => `<div class="empty"><span class="porthole">${ic(icon)}</span><p>${esc(text)}</p>${action}</div>`;
 
   function viewConnect() {
+    if (S.state.offlineOnly) return `
+      <section class="title-card"><span class="chip">Offline workspace</span><h1>Import a story save</h1>
+      <p>Open an exported inner JSAV or ASAV file. Original files are never overwritten, and no console or cloud connection is used.</p></section>
+      <div class="panel stack">
+        <label id="offline-drop" for="offline-file" class="btn">Drop a save here or browse</label>
+        <input id="offline-file" type="file" aria-label="Select a local save">
+        <p class="note">ASAV requires the verified optional codec. Outer PS5 containers are not supported. For JSON inspection, use the <a href="/offline.html">advanced file tools</a>.</p>
+        <p id="offline-import-status" role="status" aria-live="polite"></p>
+        ${S.state.hasSession ? '<button class="btn" data-act="go" data-view="edit">Return to current save</button>' : ''}
+      </div>`;
     const list = S.consoles, found = !!list?.length;
     return `
       <section class="title-card"><span class="chip">Step 1</span><h1>Find your PS5</h1>
@@ -580,7 +604,7 @@
     return `
       <section class="title-card"><span class="chip">${label(s)}</span><h1 data-no-i18n>${esc(missionName(s))}</h1>
         ${st.user?.name ? `<p>PS5 account: <strong>${esc(st.user.name)}</strong></p>` : ''}
-        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${s.file === 'sdimg_sce_sdmemory' ? ' Continue in the game loads this save.' : ''}${s.modified ? ' This save has edits waiting to be sent.' : ''}</p></section>
+        <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${s.file === 'sdimg_sce_sdmemory' ? ' Continue in the game loads this save.' : ''}${s.modified ? (st.offlineOnly ? ' A verified local copy is ready to export.' : ' This save has edits waiting to be sent.') : ''}</p></section>
       ${(st.skipped || []).length ? `<div class="callout skipped"><div>ViceHex couldn’t read these saves, so they can’t be edited this time. They stay on the PS5 as they are, and you can edit the other saves as usual. Downloading again later may help.<ul class="skipped-list">${st.skipped.map(x => `
         <li><span>${label(x)}</span>: <span data-no-i18n>${esc(skippedName(x))}</span></li>`).join('')}</ul></div></div>` : ''}
       <aside class="editor-sidebar" aria-label="Choose a save">
@@ -1820,6 +1844,20 @@
 
   function viewSend() {
     const st = S.state;
+    if (st.offlineOnly) {
+      const s = slotOf(S.slot);
+      if (!s) return empty('Import a save first.', 'save');
+      return `<section class="title-card"><span class="chip">Local export</span><h1>Download your save</h1>
+        <p>The original remains unchanged. Export the verified edited copy in its original format before closing ViceHex: the workspace is held in memory. This does not write anything to your PS5.</p></section>
+        <div class="panel stack"><p data-no-i18n>${esc(missionName(s))} · ${esc(s.format)}</p>
+          <p>Original SHA-256: <code data-no-i18n>${esc(s.originalSha256)}</code></p>
+          ${s.outputSha256 ? `<p>Export SHA-256: <code data-no-i18n>${esc(s.outputSha256)}</code></p>` : ''}
+          <div class="row"><button class="btn primary" data-act="offline-export" ${running() || !s.modified ? 'disabled' : ''}>${ic('download')}Download edited copy</button>
+          <button class="btn" data-act="offline-backup" ${running() ? 'disabled' : ''}>${ic('save')}Download original backup</button>
+          <button class="btn" data-act="go" data-view="edit">Edit more</button>
+          <button class="btn danger" data-act="restore" ${running() || !s.modified ? 'disabled' : ''}>Undo saved edits</button></div>
+          ${jobBox('restore patch')}</div>`;
+    }
     const job = st.job || {};
     const target = sendTarget(st);
     const done = job.kind === 'upload' && job.stage === 'uploaded';
@@ -2096,16 +2134,16 @@
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
     const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...compList];
     const html = !n && s.modified && !isDirty
-      ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> They were saved earlier. Send them to the PS5, or undo them on the Send back step.</small></div>
-         <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}Go to send back</button></div>`
+      ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
+         <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`
       : isDirty
-      ? `<div class="sum"><span id="pending-title">${n === 1 ? '1 change not saved yet' : `${n} changes not saved yet`}</span><small><span data-no-i18n>${esc(missionName(s))}.</span> Saving encrypts the save through GarlicSaves and gets it ready to send.</small></div>
+      ? `<div class="sum"><span id="pending-title">${n === 1 ? '1 change not saved yet' : `${n} changes not saved yet`}</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Saving verifies the local copy for export.' : 'Saving encrypts the save through GarlicSaves and gets it ready to send.'}</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>
            <button class="btn quiet" data-act="discard">Discard</button>${copyButton(st)}${saveAllButton(st, busy)}
            <button class="btn primary" data-act="save" ${busy ? 'disabled' : ''}${busy && st.job.kind === 'patch' ? ' aria-busy="true"' : ''}>${ic(busy && st.job.kind === 'patch' ? 'spinner' : 'save')}${busy && st.job.kind === 'patch' ? 'Saving…' : 'Save edits to this save'}</button></div>`
-      : `<div class="sum"><span id="pending-title">Edits saved</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${n === 1 ? '1 change.' : `${n} changes.`} Edit another save, or send them back to the PS5.</small></div>
+      : `<div class="sum"><span id="pending-title">Edits saved</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${n === 1 ? '1 change.' : `${n} changes.`} ${st.offlineOnly ? 'Download your edited copy.' : 'Edit another save, or send them back to the PS5.'}</small></div>
          <div class="row"><button class="btn quiet" data-act="review" aria-expanded="${S.reviewOpen}">${S.reviewOpen ? 'Hide list' : 'Review'}</button>${copyButton(st)}${saveAllButton(st, busy)}
-           <button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}Go to send back</button></div>`;
+           <button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`;
     const review = S.reviewOpen ? `<ul class="review">${list.map(c => `<li><span>${esc(c.label || 'Change')}</span><span>${esc(fmtChange(c.value))} to ${esc(fmtChange(c.newValue))}</span></li>`).join('')}</ul>` : '';
     const job = st.job || {};
     const jobLine = job.kind === 'patch' && job.status !== 'idle' && !(job.status === 'done' && !isDirty)
@@ -2198,6 +2236,28 @@
     total.value = toDisplay(sum, unit);
   }
 
+  async function importOfflineFile(file) {
+    if (!file || !S.state?.offlineOnly || S.importBusy) return;
+    if (file.size < 1 || file.size > 64 * 1024 * 1024) { toast('Choose a file up to 64 MiB.', 'error'); return; }
+    if (S.state.hasSession && !confirm('Replace the current workspace? Download any edited copy first.')) return;
+    S.importBusy = true;
+    const msg = $('#offline-import-status'); if (msg) msg.textContent = 'Validating save locally…';
+    try {
+      const response = await fetch('/api/offline/import', {method:'POST',
+        headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)}, body:file});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || data.error || 'Import failed');
+      S.manualView = null; S.tab = 'overview'; S.mainKey = ''; onState(data);
+    } catch (e) { if (msg) msg.textContent = e.message; toast(e.message, 'error'); }
+    finally { S.importBusy = false; }
+  }
+  document.addEventListener('change', e => { if (e.target.id === 'offline-file') importOfflineFile(e.target.files[0]); });
+  document.addEventListener('dragover', e => { if (e.target.closest?.('#offline-drop')) e.preventDefault(); });
+  document.addEventListener('drop', e => {
+    if (!e.target.closest?.('#offline-drop')) return;
+    e.preventDefault(); importOfflineFile(e.dataTransfer.files[0]);
+  });
+
   // ------------------------------------------------------------ events
   document.addEventListener('toggle', e => { const k = e.target?.dataset?.keep; if (k) S.keep[k] = e.target.open; }, true);
   document.addEventListener('click', e => {
@@ -2238,9 +2298,21 @@
     if (a === 'download') { act('/api/download'); return; }
     if (a === 'choose-account') { act('/api/choose-account', {owner: b.dataset.owner}); return; }
     if (a === 'cancel') { act('/api/cancel'); return; }
+    if (a === 'offline-export' || a === 'offline-backup') {
+      const slot = slotOf(S.slot); if (!slot) return;
+      const original = a === 'offline-backup';
+      fetch('/api/offline/export?file=' + encodeURIComponent(slot.file) + (original ? '&original=1' : ''), {cache:'no-store'}).then(async response => {
+        if (!response.ok) throw new Error('Export failed');
+        const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
+        if (!url.startsWith('blob:')) { URL.revokeObjectURL(url); throw new Error('Invalid download URL'); }
+        link.href = url; link.download = String(slot.subtitle).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 160) + (original ? '.backup' : '.edited');
+        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }).catch(e => toast(e.message, 'error'));
+      return;
+    }
     if (a === 'upload') { const to = sendTarget(S.state); act('/api/upload', to ? {to: to.id} : {}); return; }
     if (a === 'restore') {
-      if (confirm(T('Put the original saves back? Every edit you saved here is undone. You still need to send the save to the PS5 afterwards.'))) act('/api/restore', {}, () => { S.drafts = {}; });
+      if (confirm(T(S.state?.offlineOnly ? 'Discard the saved local edits and restore the original copy?' : 'Put the original saves back? Every edit you saved here is undone. You still need to send the save to the PS5 afterwards.'))) act('/api/restore', {}, () => { S.drafts = {}; });
       return;
     }
     if (a === 'slot') { S.slot = b.dataset.file; S.reviewOpen = false; S.copyOpen = false; S.copyTo = {}; S.mainKey = ''; renderMain(); renderPending(); return; }
@@ -2572,6 +2644,6 @@
   });
 
   // ------------------------------------------------------------ start
-  api('/api/network', {}).catch(() => {});
+  api('/api/offline/status').then(st => { if (!st.offlineOnly) api('/api/network', {}).catch(() => {}); }).catch(() => {});
   poll();
 })();
