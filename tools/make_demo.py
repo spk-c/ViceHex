@@ -25,6 +25,7 @@ const ammoDetail={file,featured:[],weapons:[],ammo:[
 ],vehicles:{records:[{row:0,id:'12345678',crc:'abcdef12',crcValid:true,model:'ganado',modelHash:'cb84df29',bytes:610,plate:'DEMO 123',editable:true,layout:'extended',partCount:10,blocks:[{tag:1,bytes:44},{tag:8,bytes:28}],states:[{hash:'8f403980',name:'headlight_l',value:2.7489},{hash:'e7acea50',name:'headlight_r',value:4}],repairable:true,lightCandidates:1,conditionResettable:true,normalizedResettable:true,normalizedState:0.51,appearanceEditable:true,appearanceCandidate:'1f1e1d',appearancePresets:['1f1e1d','0d0c0a','100c08'],componentHashes:['9620fe54','93184c07'],costResettable:true,inventoryLinks:[{character:'Lucia',itemHash:'3a96d083',repairCost:610,presetHash:'9cf6ca14',slotHash:'1142580e'}]},{row:1,id:'23456789',crc:'abcdef34',crcValid:true,model:'comet7',modelHash:'440851d8',bytes:878,plate:'DEMO 456',editable:false}]},inventory:{readOnly:true,characters:[{key:'lucia',name:'Lucia',itemsFree:1200,problem:null,categories:{consumables:[{id:'69bc5388',slot:'12345678',quantity:2,label:'Demo water',name:'consumable_drink_water_bottle_001'}],tools:[],wardrobe:[],vehicles:[]}}]}};
 ammoDetail.inventory.editOptions=[{inv:0,idx:8,id:'12345678',slot:'dfb35a06',guid:'101',value:2,max:4,missing:false,label:'Demo pills',category:'pocket'},{inv:1,idx:-123,id:'0000007b',slot:'c4de1c03',guid:null,value:0,max:1,missing:true,label:'Demo parachute',category:'tool'}];
 ammoDetail.appearance={characters:[{key:'lucia',name:'Lucia',values:{DirtinessSkin:251,Dirtiness:769,SweatScale:0.75,WetnessWhole:0,WetnessRain:0,WetnessHair:0},cleanable:true,outfits:[{id:'0x1116fccb',active:true,preferred:true,kits:[{kit:'0x0ef64932',state:'0x44e21c90'}]}],cachedKits:[{kit:'0x12345678',category:'0x00000000',preset:'0x00000000'}],makeup:{kit:'0x00000000',state:'0x00000000'}}]};
+ammoDetail.appearance.wardrobeOptions=[{character:'lucia',outfit:'0x12345678',kitIndex:0,kit:'0x11111111',state:'0x44e21c90',label:'Demo tank top',choices:[{id:'0x22222222',label:'Demo tank top variant'}]}];
 const levels = {characters:['lucia','jason'].map(key=>({key,levels:{muscle:{value:2,max:4},cardio:{value:1,max:3},focus:{value:2,max:3}}}))};
 const realFetch=window.fetch;
 window.fetch=async (url,opts)=>{
@@ -35,9 +36,13 @@ window.fetch=async (url,opts)=>{
 window.addEventListener('DOMContentLoaded',()=>{
  const badge=document.createElement('div');badge.textContent='DEMO - SYNTHETIC DATA - NO CONSOLE CONNECTED';
  badge.style='background:#253832;color:#b8e4d7;border-bottom:1px solid #49635b;text-align:center;padding:6px 12px;font:600 11px/1.3 Arial';document.body.prepend(badge);
- if(phase>0)setTimeout(()=>document.querySelector(profile==='world-position'?'[data-tab="world"]':profile==='appearance'?'[data-tab="appearance"]':profile.startsWith('vehicle')?'[data-tab="vehicles"]':(profile==='missing-ammo'||profile==='consumables')?'[data-tab="ammo"]':'[data-tab="money"]')?.click(),500);
+ if(phase>0)setTimeout(()=>document.querySelector(profile==='world-position'?'[data-tab="world"]':(profile==='appearance'||profile==='wardrobe')?'[data-tab="appearance"]':profile.startsWith('vehicle')?'[data-tab="vehicles"]':(profile==='missing-ammo'||profile==='consumables')?'[data-tab="ammo"]':'[data-tab="money"]')?.click(),500);
  if(phase>1)setTimeout(()=>{
-   if(profile==='consumables'){
+   if(profile==='wardrobe'){
+     const input=document.querySelector('[data-wardrobe-character="lucia"]');
+     if(input){input.value='0x22222222';input.dispatchEvent(new Event('change',{bubbles:true}));}
+     document.querySelector('[data-act="review"]')?.click();
+   }else if(profile==='consumables'){
      for(const [key,value] of [['0:8','4'],['1:-123','1']]){
        const input=document.querySelector('[data-inventory-edit="'+key+'"]');
        if(input){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}

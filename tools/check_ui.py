@@ -28,6 +28,10 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(phase===0){
       assert(!!query('.overview .char'),'overview rendered');
       assert([...document.querySelectorAll('.char-art img')].every(i=>i.complete&&i.naturalWidth>0),'portraits loaded');
+    }else if(profile==='wardrobe'){
+      assert(query('#tab-appearance')?.getAttribute('aria-selected')==='true','appearance selected');
+      assert(query('[data-wardrobe-character="lucia"]')?.value==='0x22222222','wardrobe selection retained');
+      assert(query('#pending .review')?.textContent.includes('Demo tank top variant'),'wardrobe listed in review');
     }else if(profile==='consumables'){
       assert(query('#tab-ammo')?.getAttribute('aria-selected')==='true','inventory selected');
       assert(query('[data-inventory-edit="0:8"]')?.value==='4','quantity draft retained');
@@ -107,7 +111,7 @@ def main():
         page = root / 'ui/index.html'
         page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
         for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
-            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel'),(2,'vehicle-appearance'),(2,'vehicle-cost'),(2,'appearance'),(2,'world-position'),(2,'consumables')):
+            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel'),(2,'vehicle-appearance'),(2,'vehicle-cost'),(2,'appearance'),(2,'world-position'),(2,'consumables'),(2,'wardrobe')):
                 run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
                                       '--allow-file-access-from-files', f'--window-size={width},{height}',
                                       '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}&profile={profile}'],

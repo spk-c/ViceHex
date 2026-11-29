@@ -2,6 +2,9 @@
 
 ## 1.38.1 (preview)
 
+- Add experimental owned garment variants in inactive saved outfits, matching character, family, slot and state; leave active outfit and script mirrors unchanged.
+- Add source-only offline donor garment import with matching MasterVersion and registered wardrobe validation, new-file-only output, four regression tests and four browser checks.
+
 - Add experimental existing consumable quantity edits within observed bounds and donor-backed additions of pocket items and a parachute; retain read-only unsupported items.
 - Add three inventory regression tests and four responsive browser checks; preserve registered inventory structure and unrelated sections.
 

@@ -1103,8 +1103,13 @@ def slot_inventory(slot):
 
 def slot_detail(slot):
     import vehicle_editor
-    import appearance_editor
-    appearance = cached(('appearance-editor', slot['file']), lambda: appearance_editor.read(slot_bytes(slot)))
+    import appearance_editor, wardrobe
+    def appearance_report():
+        b = slot_bytes(slot)
+        report = appearance_editor.read(b)
+        report['wardrobeOptions'] = wardrobe.options(b)
+        return report
+    appearance = cached(('appearance-editor', slot['file']), appearance_report)
     vehicles = cached(('vehicle-editor', slot['file']), lambda: vehicle_editor.read(slot_bytes(slot)))
     guns, err = slot_guns(slot)
     return {'file': slot['file'], 'featured': slot_featured(slot), 'ammo': slot.get('ammo') or [], 'weapons': slot_weapons(slot),
@@ -1143,7 +1148,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns', 'vehicle', 'appearance', 'inventory_item'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'vehicle', 'appearance', 'inventory_item', 'wardrobe'):
             label = str(x.get('label') or _completion_label(x))
             same = next((c for c in out if c.get('kind') == 'stat' and c['label'] == label), None)
             if same and w == 'completion':
@@ -1435,6 +1440,11 @@ def patch_edits(body):
             raise ValueError('inventoryItems must be a list of at most 128 edits')
         if body['inventoryItems']:
             edits['inventoryItems'] = body['inventoryItems']
+    if 'wardrobe' in body:
+        if not isinstance(body['wardrobe'], list) or len(body['wardrobe']) > 2:
+            raise ValueError('wardrobe must be a list of at most two edits')
+        if body['wardrobe']:
+            edits['wardrobe'] = body['wardrobe']
     if 'appearance' in body:
         if not isinstance(body['appearance'], list) or len(body['appearance']) > 2:
             raise ValueError('appearance must be a list of at most two edits')

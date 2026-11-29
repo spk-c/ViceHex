@@ -271,3 +271,9 @@ input[type="number"]:focus,input[type="search"]:focus,input.ip:focus { box-shado
 .appearance-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr)); gap:.55rem; margin:.8rem 0; }
 .appearance-values > div { background:var(--vh-surface-2); border:1px solid var(--vh-line-2); border-radius:5px; padding:.6rem; display:grid; gap:.3rem; }
 .appearance-values strong { font-variant-numeric:tabular-nums; }
+
+.wardrobe-option { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:.6rem; padding:.55rem 0; border-top:1px solid var(--vh-line-2); font-size:.85rem; }
+.wardrobe-option small { display:block; font-size:.75rem; color:var(--vh-text-2); margin-top:.2rem; }
+.wardrobe-option span { overflow-wrap:anywhere; }
+.wardrobe-option select { width:100%; min-width:0; }
+@media(max-width:480px){ .wardrobe-option { grid-template-columns:1fr; } }
