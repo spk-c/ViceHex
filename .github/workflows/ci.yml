@@ -33,6 +33,19 @@ jobs:
       - run: node --check ui/app.js
       - run: node --check ui/i18n.js
       - run: python tools/check_repository.py --tracked
+  ui-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Check responsive editor and draft interactions in Chromium
+        shell: bash
+        run: |
+          chrome=$(command -v google-chrome || command -v chromium || command -v chromium-browser)
+          test -n "$chrome"
+          python tools/check_ui.py "$chrome"
   dependency-audit:
     runs-on: ubuntu-latest
     steps:

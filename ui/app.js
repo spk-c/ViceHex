@@ -327,7 +327,7 @@
       for (const li of ol.children) sunWatch.observe(li);
     }
     placeSun();
-    mastArt(view);
+    if (getComputedStyle($('.mast-art')).display !== 'none') mastArt(view);
   }
 
   // the sun sits on the horizon under the current step, and the horizon is lit up to it
@@ -375,9 +375,18 @@
     const had = main.contains(document.activeElement) && document.activeElement !== main ? focusKey(document.activeElement) : null;
     S.mainKey = key; S.shownView = view;
     const scroll = window.scrollY;
+    const sidebarScroll = main.querySelector('.editor-sidebar')?.scrollTop || 0;
+    const savesScroll = main.querySelector('.editor-sidebar .saves')?.scrollTop || 0;
+    const savesLeft = main.querySelector('.editor-sidebar .saves')?.scrollLeft || 0;
     main.innerHTML = ({connect: viewConnect, signin: viewSignin, pair: viewPair, download: viewDownload, edit: viewEdit, send: viewSend, credits: viewCredits})[view]();
     if (newView && motionOK()) { main.classList.remove('is-entering'); void main.offsetWidth; main.classList.add('is-entering'); }   // a new screen rises in
-    if (view === 'edit') { afterEdit(); window.scrollTo(0, scroll); }
+    if (view === 'edit') {
+      const sidebar = main.querySelector('.editor-sidebar');
+      const saves = sidebar?.querySelector('.saves');
+      if (sidebar) sidebar.scrollTop = sidebarScroll;
+      if (saves) { saves.scrollTop = savesScroll; saves.scrollLeft = savesLeft; }
+      afterEdit(); window.scrollTo(0, scroll);
+    }
     if (S.refocus) { main.querySelector('.round[aria-selected="true"]')?.focus({preventScroll: true}); S.refocus = false; }   // keyboard: stay on the section buttons
     else if (had && !newView) { try { main.querySelector(had)?.focus({preventScroll: true}); } catch { /* not a selector */ } }
     const to = S.scrollTo && document.getElementById(S.scrollTo);   // a character card's Edit: their part of World
@@ -570,13 +579,17 @@
       <section class="title-card"><span class="chip">${label(s)}</span><h1 data-no-i18n>${esc(missionName(s))}</h1>
         ${st.user?.name ? `<p>PS5 account: <strong>${esc(st.user.name)}</strong></p>` : ''}
         <p>${moneySummary(s) || 'No money balances in this save'}.${overallOf(s) != null ? ` 100% completion: <strong>${nf2.format(overallOf(s))}%</strong>${afterOf(s) != null ? `, <strong class="gold">${nf2.format(afterOf(s))}%</strong> after your edits` : ''}.` : ''}${s.file === 'sdimg_sce_sdmemory' ? ' Continue in the game loads this save.' : ''}${s.modified ? ' This save has edits waiting to be sent.' : ''}</p></section>
-      <div class="saves" role="group" aria-label="Choose a save">${sortedSlots(st).map(x => `
-        <button class="save" data-act="slot" data-file="${esc(x.file)}" aria-pressed="${x.file === s.file}">
-          <span class="k">${label(x)}</span><span class="t" data-no-i18n>${esc(missionName(x))}</span>${x.modified ? '<span class="m">Edited</span>' : ''}</button>`).join('')}</div>
       ${(st.skipped || []).length ? `<div class="callout skipped"><div>ViceHex couldn’t read these saves, so they can’t be edited this time. They stay on the PS5 as they are, and you can edit the other saves as usual. Downloading again later may help.<ul class="skipped-list">${st.skipped.map(x => `
         <li><span>${label(x)}</span>: <span data-no-i18n>${esc(skippedName(x))}</span></li>`).join('')}</ul></div></div>` : ''}
-      <div class="sections" role="tablist" aria-label="What to edit">${SECTIONS.map(([id, name, icon]) => `
+      <aside class="editor-sidebar" aria-label="Choose a save">
+        <h2 class="workspace-label">Choose a save</h2>
+        <div class="saves" role="group" aria-label="Choose a save">${sortedSlots(st).map(x => `
+          <button class="save" data-act="slot" data-file="${esc(x.file)}" aria-pressed="${x.file === s.file}">
+            <span class="k">${label(x)}</span><span class="t" data-no-i18n>${esc(missionName(x))}</span>${x.modified ? '<span class="m">Edited</span>' : ''}</button>`).join('')}</div>
+        <h2 class="workspace-label">What to edit</h2>
+        <div class="sections" role="tablist" aria-label="What to edit">${SECTIONS.map(([id, name, icon]) => `
         <button class="round" role="tab" id="tab-${id}" aria-selected="${sel === id}" aria-controls="panel" tabindex="${sel === id ? 0 : -1}" data-act="tab" data-tab="${id}"><span class="disc">${ic(icon)}<span class="tag" data-count="${id}"></span></span><span class="lbl">${name}</span></button>`).join('')}</div>
+      </aside>
       <section role="tabpanel" id="panel" aria-labelledby="tab-${sel}">${panel(s)}</section>`;
   }
 
@@ -635,7 +648,7 @@
       }).join('');
       const cash = items.find(x => x.kind === 'cash' && x.inv === inv), v = shown(cash);
       return `<article class="char" style="--tube: var(--vh-tube-${key})" aria-labelledby="ov-${key}">
-        <div class="char-art"><img src="art/${key}-portrait-1200.webp" alt="" width="900" height="1200" style="object-position: ${focus}" decoding="async"><div class="char-name"><h2 id="ov-${key}">${name}</h2><i class="dot" aria-hidden="true"></i></div></div>
+        <div class="char-art"><img src="art/${key}-portrait-1200.webp" alt="" width="900" height="1200" style="object-position: ${focus}" decoding="sync" loading="eager"><div class="char-name"><h2 id="ov-${key}">${name}</h2><i class="dot" aria-hidden="true"></i></div></div>
         <div class="char-rings">${rings}</div>${why ? `<p class="char-msg">${esc(why)}</p>` : '<div></div>'}
         <footer class="char-foot"><div class="char-stat"><span class="lbl">Cash</span><span class="${cash ? 'cash' : 'none'} fig">${cash ? '$' + nf.format(v) : '–'}</span>${cash && v !== cash.value ? `<span class="was">was $${nf.format(cash.value)}</span>` : ''}</div>
           <button class="btn small quiet go" id="ov-${key}-go" aria-labelledby="ov-${key}-go ov-${key}" data-act="tab" data-tab="world" data-who="${key}">Edit${ic('chevron-right', 1)}</button></footer>
@@ -649,7 +662,7 @@
         <footer class="bank-foot"><span class="was">${changed ? `was $${nf.format(bank.value)}` : ''}</span>
           <button class="btn small quiet go" id="ov-bank-go" aria-labelledby="ov-bank-go ov-bank" data-act="tab" data-tab="money">Edit${ic('chevron-right', 1)}</button></footer>
       </article>`;
-    return `<div class="overview">${card('lucia', 0, 'Lucia', '50% 18%')}${card('jason', 1, 'Jason', '50% 14%')}${bankCard}</div>
+    return `<div class="section-head"><h2>Overview</h2></div><div class="overview">${card('lucia', 0, 'Lucia', '50% 40%')}${card('jason', 1, 'Jason', '50% 32%')}${bankCard}</div>
       ${!W ? '<p class="vh" role="status">Reading this save…</p>' : ''}`;
   }
 
@@ -2482,10 +2495,11 @@
   $('#passed').addEventListener('click', () => { $('#passed').hidden = true; });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !$('#passed').hidden) { $('#passed').hidden = true; return; }   // "Edits saved" closes on Escape too
-    // the section buttons are tabs: the arrow keys, Home and End move between them, Enter or Space opens one
+    // The section tabs support arrow navigation in both layouts, Home/End and Enter/Space.
     const t = e.target.closest?.('.round[role="tab"]');
-    if (!t || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-    const tabs = $$('.round[role="tab"]'), i = tabs.indexOf(t), back = (e.key === 'ArrowLeft') !== (document.documentElement.dir === 'rtl');
+    if (!t || !['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    const tabs = $$('.round[role="tab"]'), i = tabs.indexOf(t);
+    const back = e.key === 'ArrowUp' || (['ArrowLeft', 'ArrowRight'].includes(e.key) && ((e.key === 'ArrowLeft') !== (document.documentElement.dir === 'rtl')));
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (back ? -1 : 1) + tabs.length) % tabs.length;
     e.preventDefault(); tabs[next].focus();
   });

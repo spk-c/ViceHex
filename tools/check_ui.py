@@ -1,0 +1,70 @@
+"""Browser smoke test for the UI workspace using the same synthetic demo API.
+
+Usage: python tools/check_ui.py PATH_TO_CHROMIUM
+No actual PS5, save data or service credentials are accessed.
+"""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from make_demo import MOCK, ROOT
+
+CHECK = r"""<script>
+window.addEventListener('DOMContentLoaded',()=>{
+  setTimeout(()=>{
+    const failures=[];
+    const assert=(cond,message)=>{if(!cond)failures.push(message);};
+    const query=(s)=>document.querySelector(s);
+    const tabs=[...document.querySelectorAll('.editor-sidebar [role=tab]')];
+    assert(tabs.length===9,'all editor tabs present');
+    assert(tabs.filter(t=>t.getAttribute('aria-selected')==='true').length===1,'one selected tab');
+    assert(!!query('.editor-sidebar .save[aria-pressed=true]'),'selected save visible');
+    assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page does not overflow');
+    assert(getComputedStyle(query('.mast-art')).display==='none','decorative masthead disabled');
+    assert(query('.foot details')?.textContent.includes('https://github.com/NotHGM/save-garage'),'full attribution retained');
+    if(phase===0){
+      assert(!!query('.overview .char'),'overview rendered');
+      assert([...document.querySelectorAll('.char-art img')].every(i=>i.complete&&i.naturalWidth>0),'portraits loaded');
+    }else{
+      assert(query('#tab-money')?.getAttribute('aria-selected')==='true','money selected');
+      assert(query('input[data-edit=money]')?.value==='50000','draft value retained');
+      assert(query('[data-face="0:1"]')?.textContent.includes('50,000'),'bank preview updated');
+      assert(query('#pending')&&!query('#pending').hidden,'pending review bar shown');
+      const tab=query('#tab-money');
+      tab?.focus();
+      tab?.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+      assert(document.activeElement?.id==='tab-ammo','keyboard navigates downward');
+    }
+    document.documentElement.setAttribute('data-ui-result',failures.length?'FAIL: '+failures.join('; '):'PASS');
+  },2200);
+});
+</script>"""
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    chrome = sys.argv[1]
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        shutil.copytree(ROOT / 'ui', root / 'ui', ignore=shutil.ignore_patterns('*.bak.*'))
+        page = root / 'ui/index.html'
+        page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
+        for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
+            for phase in (0, 2):
+                run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+                                      '--allow-file-access-from-files', f'--window-size={width},{height}',
+                                      '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}'],
+                                     capture_output=True, check=True, timeout=30)
+                found = re.search(r'data-ui-result="([^"]+)"', run.stdout.decode('utf-8', errors='replace'))
+                result = found.group(1) if found else 'No browser test result'
+                print(f'{width}x{height}, phase {phase}: {result}', flush=True)
+                if result != 'PASS':
+                    raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

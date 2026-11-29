@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Refine the editor into a compact workspace with a unified save selector and section navigation, clearer typography, restrained colours, and mobile layouts.
+- Retain all edit and risk semantics, add vertical keyboard navigation and preserve sidebar scroll position.
+- Add a synthetic browser smoke test at four viewport sizes and refresh the demo screenshots.
+
 ## 1.36.4
 
 - Restore the original Save Garage copyright notices, NOTICE terms and attribution in the documentation and app footer. Mark ViceHex modifications with their date. No functional or branding changes.

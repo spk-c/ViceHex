@@ -4,17 +4,17 @@ Requires Pillow and a Chromium headless shell. No real PS5 or saves are accessed
 Usage: python tools/make_demo.py PATH_TO_CHROMIUM
 """
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-from PIL import Image, ImageChops
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MOCK = r"""<script>
 const phase = Number(new URL(location.href).searchParams.get('phase') || 0);
 const file = 'sdimg_sce_sdmemory';
-const state = {version:'1.36.0',console:{name:'Demo PS5',host:'192.0.2.10'},network:{ok:true},garlic:{signedIn:true,username:'Demo'},paired:true,hasSession:true,entryId:'demo',user:{name:'Demo player'},slots:[{file,revision:1,subtitle:'(Autosave) Vice City - demo',items:[{kind:'bank',inv:0,idx:1,value:12500,max:85000,maxStacks:85000},{kind:'cash',inv:0,idx:2,value:750,max:5000},{kind:'cash',inv:1,idx:3,value:1200,max:5000}]}],job:{status:'idle'},readyToUpload:false};
+const state = {version:'__VICEHEX_VERSION__',console:{name:'Demo PS5',host:'192.0.2.10'},network:{ok:true},garlic:{signedIn:true,username:'Demo'},paired:true,hasSession:true,entryId:'demo',user:{name:'Demo player'},slots:[{file,revision:1,subtitle:'(Autosave) Vice City - demo',items:[{kind:'bank',inv:0,idx:1,value:12500,max:85000,maxStacks:85000},{kind:'cash',inv:0,idx:2,value:750,max:5000},{kind:'cash',inv:1,idx:3,value:1200,max:5000}]}],job:{status:'idle'},readyToUpload:false};
 const levels = {characters:['lucia','jason'].map(key=>({key,levels:{muscle:{value:2,max:4},cardio:{value:1,max:3},focus:{value:2,max:3}}}))};
 const realFetch=window.fetch;
 window.fetch=async (url,opts)=>{
@@ -24,12 +24,17 @@ window.fetch=async (url,opts)=>{
 };
 window.addEventListener('DOMContentLoaded',()=>{
  const badge=document.createElement('div');badge.textContent='DEMO - SYNTHETIC DATA - NO CONSOLE CONNECTED';
- badge.style='position:fixed;bottom:10px;right:16px;z-index:9999;background:#10131e;color:#73f5df;border:1px solid #73f5df;padding:8px 14px;border-radius:6px;font:600 14px Arial';document.body.appendChild(badge);
+ badge.style='background:#253832;color:#b8e4d7;border-bottom:1px solid #49635b;text-align:center;padding:6px 12px;font:600 11px/1.3 Arial';document.body.prepend(badge);
  if(phase>0)setTimeout(()=>document.querySelector('[data-tab="money"]')?.click(),500);
  if(phase>1)setTimeout(()=>{let field=document.querySelector('input[data-edit="money"]');if(field){field.value='50000';field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}},1050);
 });
 </script>"""
+MOCK = MOCK.replace('__VICEHEX_VERSION__', re.search(r"VERSION = '([0-9.]+)'",
+    (ROOT / 'engine/app.py').read_text(encoding='utf-8'))[1])
+
+
 def main():
+    from PIL import Image, ImageChops
     if len(sys.argv)!=2: raise SystemExit(__doc__)
     chrome=sys.argv[1]
     with tempfile.TemporaryDirectory() as td:
@@ -41,9 +46,9 @@ def main():
         for phase in range(3):
             shot=tmp/f'frame-{phase}.png'
             url=page.as_uri()+f'?phase={phase}'
-            args=[chrome,'--no-sandbox','--disable-gpu','--allow-file-access-from-files','--hide-scrollbars','--window-size=1280,920','--virtual-time-budget=2600',f'--screenshot={shot}',url]
+            args=[chrome,'--no-sandbox','--disable-gpu','--allow-file-access-from-files','--hide-scrollbars','--window-size=1440,1000','--virtual-time-budget=2600',f'--screenshot={shot}',url]
             subprocess.run(args,check=True,capture_output=True,timeout=30)
-            frames.append(Image.open(shot).convert('RGB').resize((960,690),Image.Resampling.LANCZOS))
+            frames.append(Image.open(shot).convert('RGB').resize((960,667),Image.Resampling.LANCZOS))
         if any(ImageChops.difference(a,b).getbbox() is None for a,b in zip(frames,frames[1:])):
             raise RuntimeError('Demo frames did not change')
         frames[0].save(ROOT/'assets'/'demo.gif',save_all=True,append_images=frames[1:],duration=[2200,2200,3000],loop=0,optimize=True)
