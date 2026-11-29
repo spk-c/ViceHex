@@ -1,6 +1,6 @@
 # ViceHex - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and ViceHex - GNU GPL v3. See LICENSE and NOTICE.
 """ViceHex local service. The web UI only talks to the /api endpoints here; see docs/API.md."""
-import json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, mimetypes, re, traceback, ipaddress, math, secrets, hashlib
+import json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, re, traceback, ipaddress, math, secrets, hashlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
@@ -1421,6 +1421,55 @@ def public_state():
 
 
 
+# Serve only known UI assets. Build the map from the installed UI directory,
+# never from an HTTP path; do not expose backups or unrelated runtime files.
+UI_MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.webp': 'image/webp',
+    '.woff2': 'font/woff2',
+    '.txt': 'text/plain; charset=utf-8',
+    '.md': 'text/plain; charset=utf-8',
+}
+
+
+def ui_assets(base):
+    base = base.resolve()
+    assets = {}
+    def add(candidate):
+        if candidate.suffix not in UI_MIME or candidate.is_symlink():
+            return
+        try:
+            resolved = candidate.resolve(strict=True)
+        except (OSError, RuntimeError):
+            return
+        if base not in resolved.parents or not resolved.is_file():
+            return
+        assets['/' + candidate.relative_to(base).as_posix()] = (resolved, UI_MIME[candidate.suffix])
+
+    for name in ('index.html', 'app.js', 'i18n.js', 'styles.css', 'tokens.css',
+                 'vicehex.css', 'icons-LICENSE.txt'):
+        add(base / name)
+    for folder, suffixes in (('art', {'.webp', '.svg', '.md', '.txt', '.js'}),
+                             ('fonts', {'.woff2', '.txt'}),
+                             ('i18n', {'.json'})):
+        directory = base / folder
+        if not directory.is_dir() or directory.is_symlink():
+            continue
+        for candidate in directory.iterdir():
+            if candidate.suffix in suffixes:
+                add(candidate)
+    if '/index.html' in assets:
+        assets['/'] = assets['/index.html']
+    return assets
+
+
+UI_ASSETS = ui_assets(UI)
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "ViceHex"
 
@@ -1513,11 +1562,15 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=slot_stats(slot))
             except Exception as e:
                 return self._send(500, {'error': 'internal', 'detail': repr(e)[:300]})
-        base, rel = UI, path.lstrip('/')
-        f = (base / (rel or 'index.html')).resolve()
-        if base.resolve() not in f.parents or not f.is_file():
+        asset = UI_ASSETS.get(path)
+        if asset is None:
             return self._send(404, {'error': 'not_found'})
-        self._send(200, raw=f.read_bytes(), ctype=(mimetypes.guess_type(str(f))[0] or 'application/octet-stream') + ('; charset=utf-8' if f.suffix in ('.html', '.js', '.css') else ''))
+        f, ctype = asset
+        try:
+            raw = f.read_bytes()
+        except OSError:
+            return self._send(404, {'error': 'not_found'})
+        self._send(200, raw=raw, ctype=ctype)
 
     def do_POST(self):
         if not self._local_only():

@@ -16,8 +16,10 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] Verify a complete backup, edit, encrypt and restore cycle on an owned PS5.
 - [ ] Expand synthetic save fixtures for every supported editor section.
 - [ ] Test cancellations, connection interruptions and restore failure recovery.
-- [ ] Validate published desktop packages on native platforms and add launch regressions.
-- [ ] Review CodeQL findings and improve dependency transparency.
+- [x] Validate published desktop packages on native platforms and add launch regressions.
+- [x] Enable CodeQL and review the initial findings.
+- [ ] Validate network-listener restrictions with actual PS5 transfer tests.
+- [ ] Improve dependency transparency with build-specific SBOMs.
 - [ ] Improve error messages and troubleshooting guides.
 
 ## Later: usability and compatibility

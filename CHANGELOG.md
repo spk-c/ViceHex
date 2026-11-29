@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Serve static web resources from a startup-built allowlist with fixed MIME types, excluding local backup files and unrelated data.
+- Add four static-resource regression tests and document the outstanding transfer-listener review.
+
 ## 1.36.1
 
 - Require GarlicSaves authentication for batch-edit jobs.
