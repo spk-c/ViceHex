@@ -42,7 +42,7 @@ def main():
     with package.open("rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             digest.update(chunk)
-    (OUT / "SHA256SUMS.txt").write_text(f"{digest.hexdigest()}  {package.name}\n", encoding="ascii")
+    (OUT / (package.name + ".sha256")).write_text(f"{digest.hexdigest()}  {package.name}\n", encoding="ascii")
     print(package.name, digest.hexdigest())
 
 

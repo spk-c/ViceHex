@@ -1,19 +1,36 @@
-name: Build release artifacts
+name: Build and publish desktop prerelease
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build.yml'
     tags:
       - 'v*'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  prepare:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate tag and prepare draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python -c "import os,re,pathlib; v=re.search(r\"VERSION = '([0-9.]+)'\",pathlib.Path('engine/app.py').read_text(encoding='utf-8'))[1]; assert re.fullmatch('v'+re.escape(v)+r'-rc\.[1-9][0-9]*',os.environ['TAG']), 'Expected v<engine-version>-rc.<number>'"
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/release-state"; then
+            test "$(cat "$RUNNER_TEMP/release-state")" = true
+          else
+            gh release create "$TAG" --verify-tag --draft --prerelease --title "ViceHex $TAG" --notes "Desktop preview. Extract the archive and run ViceHex. Verify the SHA-256 checksum first. PS5 transfers require separate testing; Windows and macOS binaries are not production-signed."
+          fi
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -25,6 +42,8 @@ jobs:
           - os: macos-latest
             platform: macos
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,11 +62,29 @@ jobs:
       - if: matrix.platform == 'macos'
         shell: bash
         run: bash scripts/build_macos.sh
-      - name: Package release artifact
+      - name: Package release files
         run: python tools/package_artifact.py ${{ matrix.platform }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ViceHex-${{ matrix.platform }}
-          path: build_out/artifacts/
-          if-no-files-found: error
-          retention-days: 14
+      - name: Upload directly to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = true
+          gh release upload "$TAG" build_out/artifacts/* --clobber
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all six assets and publish prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --json assets,isDraft > "$RUNNER_TEMP/assets.json"
+          python -c "import os,json,pathlib; d=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'assets.json').read_text()); assert d['isDraft']; names={a['name'] for a in d['assets'] if a['size']>0}; packages={n for n in names if n.endswith(('.zip','.tar.gz'))}; assert len(packages)==3 and len(names)==6; assert all(any('-'+p+'-' in n for n in packages) for p in ('windows','linux','macos')); assert all(n+'.sha256' in names for n in packages)"
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
