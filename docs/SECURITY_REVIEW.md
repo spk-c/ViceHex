@@ -14,4 +14,6 @@ Wildcard listener findings need hardware validation before changing the transfer
 - Keep the transfer on a trusted private network, restrict firewall access to the console/local subnet where possible, and never forward the transfer ports to the internet.
 - These six findings are not being dismissed or claimed fixed without testing. Review peer restrictions and IPv6 compatibility on an owned PS5.
 
+The follow-up CodeQL scan of commit d52e212 completed successfully: the four web-server findings are no longer open; the six medium-severity network-listener findings remain. No alerts were manually dismissed.
+
 CodeQL completion alone is not evidence that the project is vulnerability-free. See the [security policy](../SECURITY.md) for private reporting.

@@ -32,7 +32,27 @@ def safe_name(name):
         raise ValueError(f'Unsafe archive path: {name}')
 
 
-def verify(directory, version=None, all_platforms=False):
+def verify_sbom(package, revision=None):
+    bom_path = package.with_name(package.name + '.cdx.json')
+    bom = json.loads(bom_path.read_text(encoding='utf-8'))
+    meta = bom.get('metadata', {})
+    component = meta.get('component', {})
+    properties = {p['name']: p['value'] for p in meta.get('properties', [])}
+    hashes = {h['alg']: h['content'] for h in component.get('hashes', [])}
+    if (bom.get('bomFormat') != 'CycloneDX' or bom.get('specVersion') != '1.6'
+            or component.get('name') != 'ViceHex'
+            or properties.get('vicehex:archive') != package.name
+            or properties.get('vicehex:inventory-scope') != 'python-build-environment'
+            or hashes.get('SHA-256') != digest(package)
+            or (revision and properties.get('vicehex:source-revision') != revision)):
+        raise ValueError(f'Invalid build inventory: {bom_path.name}')
+    names = {c['name'].lower() for c in bom.get('components', [])}
+    if not {'cryptography', 'psutil', 'pyinstaller'} <= names:
+        raise ValueError(f'Missing expected build dependencies: {bom_path.name}')
+    print('Verified build inventory:', bom_path.name, flush=True)
+
+
+def verify(directory, version=None, all_platforms=False, require_sbom=False, revision=None):
     archives = sorted(p for p in directory.iterdir() if p.name.endswith(('.zip', '.tar.gz')))
     if not archives:
         raise ValueError('No release archives')
@@ -63,6 +83,8 @@ def verify(directory, version=None, all_platforms=False):
                         with t.extractfile(member) as f:
                             while f.read(1024 * 1024):
                                 pass
+        if require_sbom or path.with_name(path.name + '.cdx.json').exists():
+            verify_sbom(path, revision)
         print('Verified:', path.name, flush=True)
     if all_platforms and seen != {'windows', 'linux', 'macos'}:
         raise ValueError('Missing platform package')
@@ -154,8 +176,10 @@ if __name__ == '__main__':
     parser.add_argument('--version', required=True)
     parser.add_argument('--all', action='store_true')
     parser.add_argument('--smoke', action='store_true')
+    parser.add_argument('--require-sbom', action='store_true')
+    parser.add_argument('--revision')
     args = parser.parse_args()
-    packages = verify(args.directory, args.version, args.all)
+    packages = verify(args.directory, args.version, args.all, args.require_sbom, args.revision)
     if args.smoke:
         platform = 'windows' if os.name == 'nt' else ('macos' if sys.platform == 'darwin' else 'linux')
         native = [p for p in packages if f'-{platform}-' in p.name]

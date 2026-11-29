@@ -1,20 +1,12 @@
-## ViceHex 1.36.1 — Public Beta
+## ViceHex 1.36.2 — Public Beta
 
-API reliability and validation update for the GTA VI PS5 story-mode save editor.
+Security hardening and release transparency update.
 
-### Fixed
-- Require GarlicSaves sign-in before a batch-edit job starts.
-- Reject non-object JSON, malformed requests and invalid save-slot identifiers before processing.
-- Validate copy-edits and completion-preview arguments.
-- Return HTTP 404 for unknown POST routes independently of console/session state.
-- Preserve local Host and Origin checks; remove obsolete updater references.
+- Static UI resources now use a startup-built allowlist and fixed MIME types. Local backups and unrelated files are not served.
+- Four previous CodeQL web-server findings are closed in the follow-up scan. Six medium-severity PS5 network-listener findings remain under review.
+- Each Windows x64, Linux x64 and macOS ARM64 archive is accompanied by a SHA-256 checksum and a CycloneDX Python build-environment inventory, linked to the archive and source commit.
+- Native executable smoke tests and release asset verification are required before publication.
 
-### Testing
-- 12 new HTTP regression tests using synthetic state.
-- 36 local unit tests passed before tagging.
-- Windows x64, Linux x64 and macOS ARM64 desktop packages are built by CI and published with individual SHA-256 files.
+Keep an untouched backup of your saves and application data. The encrypted PS5 workflow requires GarlicSaves. Windows and macOS binaries are not production-signed. This remains a public beta; actual PS5 end-to-end transfer testing is outstanding.
 
-### Downloads
-Extract the complete archive and launch ViceHex. Verify its SHA-256 first. Keep an untouched backup of your save and the existing application data folder. Encrypted PS5 transfers require GarlicSaves. Windows and macOS binaries are not production-signed; review platform warnings.
-
-This is a public beta, not a guarantee of compatibility with every game update. Actual PS5 transfers still need end-to-end testing.
+See [build inventory scope](https://github.com/spk-c/ViceHex/blob/main/docs/BUILD_INVENTORY.md) and [security review](https://github.com/spk-c/ViceHex/blob/main/docs/SECURITY_REVIEW.md).

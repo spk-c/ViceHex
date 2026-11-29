@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.36.2
 
 - Serve static web resources from a startup-built allowlist with fixed MIME types, excluding local backup files and unrelated data.
 - Add four static-resource regression tests and document the outstanding transfer-listener review.
+- Include a CycloneDX 1.6 Python build-environment inventory for every desktop package.
+- Verify archive-linked inventories and source revisions before publishing.
 
 ## 1.36.1
 

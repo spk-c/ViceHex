@@ -19,7 +19,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Validate published desktop packages on native platforms and add launch regressions.
 - [x] Enable CodeQL and review the initial findings.
 - [ ] Validate network-listener restrictions with actual PS5 transfer tests.
-- [ ] Improve dependency transparency with build-specific SBOMs.
+- [x] Add per-platform CycloneDX Python build inventories.
+- [ ] Extend inventory coverage to bundled native libraries and vendored components.
 - [ ] Improve error messages and troubleshooting guides.
 
 ## Later: usability and compatibility
