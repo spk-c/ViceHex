@@ -25,7 +25,7 @@
     edit: ['texture-night-city-1600.webp', '50% 62%'], send: ['place-port-gellhorn-1600.webp', '30% 40%']};
   // the Edit step's sections, as round buttons: [tab, name, icon]; Overview shows Lucia, Jason and the bank
   const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Inventory', 'ammo'], ['stats', 'Stats', 'stats'],
-    ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy']];
+    ['vehicles', 'Vehicles', 'data'], ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy']];
   // weapon and vehicle pictures (art/pictures.js, from the art manifests; credited in the Image credits view and art/CREDITS.md)
   const ART = window.SG_ART || {weapons: {}, vehicles: {}, credits: {weapons: [], vehicles: []}};
   const WEAPON_BY_NAME = Object.fromEntries(Object.values(ART.weapons).map(w => [w[0].toLowerCase(), w]));
@@ -100,6 +100,7 @@
     save_item_limit: 'There isn’t room in the inventory for these guns, because ViceHex always leaves 300 slots free.',
     save_not_offered: 'That gun can’t be added to this character. Reload the page and try again.',
     save_cheats_layout: 'This save’s cheat lists don’t look the way ViceHex expects, so they are left alone.',
+    save_vehicle_layout: 'The vehicle record layout could not be validated. No vehicle changes were made.',
     save_read_only: 'That part of the save is read-only.',
     save_empty_account_profile: 'Fill the existing empty bank account on its own. This experimental edit does not create bank upgrades.',
     save_stash_profile: 'Edit the existing bed stash on its own. Other money edits are disabled for this experimental profile.',
@@ -632,6 +633,7 @@
     if (d.failed) return failed(d.failed);
     if (S.tab === 'all' && S.stats[s.file]?.failed) return failed(S.stats[s.file].failed);
     if (S.tab === 'ammo') return panelAmmo(s, d);
+    if (S.tab === 'vehicles') return panelVehicles(s, d.vehicles);
     if (S.tab === 'stats') return panelStats(s, d);
     if (S.tab === 'data') return S.sd[s.file]?.failed ? failed(S.sd[s.file].failed) : S.sd[s.file] ? panelData(s) : loading('Reading this save…');
     if (S.tab === 'world') return S.world[s.file]?.failed ? failed(S.world[s.file].failed) : S.world[s.file] ? panelWorld(s) : loading('Reading this save…');
@@ -710,7 +712,7 @@
   // ---- drafts: what the user wants each save to look like, always relative to the original save
   function seedDraft(s) {
     if (S.drafts[s.file]) return;
-    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, stacksOn: {}, repairOn: {}};
+    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, stacksOn: {}, repairOn: {}};
     const a = s.applied || {};
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
     if (a.completion) d.completion = JSON.parse(JSON.stringify(a.completion));
@@ -721,19 +723,20 @@
       if (c.stacks) d.stacksOn[`${c.inv}:${c.idx}`] = true;       // saved with the bank's extra stacks: the box stays ticked
       if (c.repair) d.repairOn[`${c.inv}:${c.idx}`] = true;       // saved with the BuckMe limit fix (issue #19)
     }
+    for (const c of a.vehicles || []) d.vehicles[c.row] = c;
     for (const c of a.ammo || []) d.ammo[`${c.inv}:${c.idx}`] = c;
     for (const c of a.stats || []) d.stats[`${c.group}:${c.row}`] = c;
     S.drafts[s.file] = d;
   }
 
   const rawKey = (sec, path) => sec + ':' + JSON.stringify(path);
-  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, stacksOn: {}, repairOn: {}});
+  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, stacksOn: {}, repairOn: {}});
   // the bank's experimental extra stacks, ticked for this bank field ("inv:idx"); its changes then carry stacks: true
   const stacksOn = (file, key) => !!draftOf(file).stacksOn?.[key];
   // the BuckMe limit fix for this bank field: its change carries repair: true, and stays a change at the same amount
   const repairOn = (file, key) => !!draftOf(file).repairOn?.[key];
   const draftList = d => ({money: Object.values(d.money), ammo: Object.values(d.ammo), stats: Object.values(d.stats), world: {...(d.world || {})},
-                           raw: Object.values(d.raw || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {}))});
+                           raw: Object.values(d.raw || {}), vehicles: Object.values(d.vehicles || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {}))});
   // the Completion parts the 100% checklist counts, one change each
   const COMP_PARTS = ['compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles'];
   const partCount = c => COMP_PARTS.filter(k => c && c[k]).length;
@@ -757,12 +760,12 @@
   // guns to add: {lucia: [weapon ids], jason: [...]}, each gun one change
   const gunCount = g => Object.values(g || {}).reduce((n, v) => n + (v || []).length, 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
-                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns);
+                         + Object.keys(d.raw || {}).length + Object.keys(d.vehicles || {}).length + compCount(d.completion, file) + gunCount(d.guns);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const gunsKey = g => stable(Object.fromEntries(Object.entries(g || {}).filter(([, v]) => (v || []).length).map(([k, v]) => [k, [...v].sort()])));
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns);
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue]).sort());
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -913,6 +916,46 @@
             return `<details class="inventory-category"><summary>${esc(label)} <span class="note">${nf.format(rows.length)}</span></summary>
               ${rows.length ? `<div class="inventory-scroll"><table class="raw"><thead><tr><th>Item</th><th>Quantity</th><th>Slot</th></tr></thead><tbody>${rows.map(r => `<tr><td class="key">${esc(r.label)}<small data-no-i18n>${esc(r.model || r.name || '')} · 0x${esc(r.id)}</small></td><td>${esc(String(r.quantity))}</td><td><code>0x${esc(r.slot)}</code></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">No registered items in this category.</p>'}</details>`;
           }).join('')}`}</div>`).join('')}</div>`;
+  }
+
+  // A dedicated vehicle editor. Only validated plate fields are writable;
+  // the source record ID and CRC are required for every edit.
+  function panelVehicles(s, report) {
+    const rows = report?.records || [];
+    const valid = rows.filter(r => r.crcValid).length;
+    const writable = rows.filter(r => r.editable).length;
+    const d = draftOf(s.file).vehicles || {};
+    return `<div class="section-head"><h2>Vehicle editor</h2>${riskTag('experimental')}
+      <p>Inspect saved vehicle records and edit license plates in supported records. Model changes, tuning, fuel and repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.</p></div>
+      ${rows.length ? `<p class="note">${nf.format(rows.length)} vehicle records · ${nf.format(valid)} valid CRC32 · ${nf.format(writable)} editable plates</p>
+        <div class="vehicle-grid">${rows.map(r => {
+          const label = r.label || r.model || (r.modelHash ? 'Model 0x' + r.modelHash : 'Unknown vehicle');
+          const draft = d[r.row], current = draft?.newValue ?? r.plate ?? '';
+          return `<article class="vehicle-card"><div class="vehicle-card-head"><h3 data-no-i18n>${esc(label)}</h3><span class="vehicle-check ${r.crcValid ? 'good' : 'bad'}">${r.crcValid ? 'CRC valid' : 'Unsupported / invalid CRC'}</span></div>
+            <p class="note" data-no-i18n>ID: ${esc(r.id || '–')} · ${esc(r.modelHash || '–')} · ${nf.format(r.bytes || 0)} B</p>
+            ${r.editable ? `<label class="vehicle-plate-label">License plate<input class="vehicle-plate" data-plate="${r.row}" type="text" maxlength="8" value="${esc(current)}" autocomplete="off" spellcheck="false" aria-invalid="false" ${running() ? 'disabled' : ''}></label>
+            <span class="was" data-plate-was="${r.row}">${draft ? 'was ' + esc(r.plate) : ''}</span><p class="note">1–8 uppercase letters, digits or spaces; at least one letter.</p>` : `<div class="vehicle-plate-read"><span>License plate</span><strong data-no-i18n>${esc(r.plate || '–')}</strong></div><p class="note">Read-only record format</p>`}
+          </article>`;
+        }).join('')}</div>` : '<div class="callout">No supported vehicle records in this save.</div>'}`;
+  }
+  function onPlate(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const row = S.detail[s.file]?.vehicles?.records.find(r => String(r.row) === el.dataset.plate);
+    if (!row?.editable) return;
+    const d = draftOf(s.file);
+    d.vehicles ||= {};
+    el.value = el.value.toUpperCase();
+    const value = el.value.trimEnd();
+    const ok = /^[A-Z0-9 ]{1,8}$/.test(value) && /[A-Z]/.test(value) && value.length <= 8;
+    el.setAttribute('aria-invalid', String(!ok));
+    if (!ok || value === row.plate) delete d.vehicles[row.row];
+    else d.vehicles[row.row] = {row: row.row, id: row.id, crc: row.crc, value: row.plate,
+      newValue: value, label: 'License plate (' + (row.label || row.id) + ')'};
+    const was = $("[data-plate-was='" + row.row + "']");
+    if (was) was.textContent = d.vehicles[row.row] ? 'was ' + row.plate : '';
+    el.classList.toggle('changed', !!d.vehicles[row.row]);
+    renderPending(); renderCounts();
   }
 
   // ---- guns: add the guns a character doesn't have yet, built as the game builds a gun you buy (guns.py)
@@ -1846,7 +1889,7 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length;
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length; n.vehicles = Object.keys(d.vehicles || {}).length;
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
   }
@@ -2154,7 +2197,7 @@
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
     const gunList = Object.entries(d.guns || {}).filter(([, v]) => (v || []).length)
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}), ...compList];
     const html = !n && s.modified && !isDirty
       ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
          <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`
@@ -2575,7 +2618,7 @@
     if (a === 'save') {
       const s = slotOf(S.slot);
       const d = draftList(draftOf(s.file));
-      const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
+      const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !d.vehicles.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
       if (none && !s.modified) return;
       if (none) {
         if (confirm(T('You removed every edit for this save. Put its original back instead?'))) act('/api/restore', {}, () => { S.drafts = {}; });
@@ -2630,6 +2673,7 @@
     const el = e.target;
     if (el.dataset.edit && el.type !== 'checkbox') onEdit(el);
     if (el.dataset.world) onWorld(el);
+    if (el.dataset.plate !== undefined) onPlate(el);
     if (el.dataset.raw && el.type !== 'checkbox') onRaw(el);
     if (el.dataset.find === 'q') {
       S.find.q = el.value; S.find.limit = 150;

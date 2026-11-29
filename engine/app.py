@@ -982,9 +982,11 @@ def slot_inventory(slot):
 
 
 def slot_detail(slot):
+    import vehicle_editor
+    vehicles = cached(('vehicle-editor', slot['file']), lambda: vehicle_editor.read(slot_bytes(slot)))
     guns, err = slot_guns(slot)
     return {'file': slot['file'], 'featured': slot_featured(slot), 'ammo': slot.get('ammo') or [], 'weapons': slot_weapons(slot),
-            'guns': guns, 'inventory': slot_inventory(slot), 'errors': {'guns': err} if err else {}, 'applied': slot.get('applied'), 'modified': slot['modified']}
+            'guns': guns, 'inventory': slot_inventory(slot), 'vehicles': vehicles, 'errors': {'guns': err} if err else {}, 'applied': slot.get('applied'), 'modified': slot['modified']}
 
 
 def slot_stats(slot):
@@ -1019,7 +1021,7 @@ def summarize(plog):
         elif w == 'ammo':
             out.append({'kind': 'ammo', 'label': '%s (%s)' % (x.get('label') or x['type'] + ' ammo', 'Lucia' if x['inv'] == 0 else 'Jason'),
                         'from': x['from'], 'to': x['to']})
-        elif w in ('world', 'raw', 'completion', 'guns'):
+        elif w in ('world', 'raw', 'completion', 'guns', 'vehicle'):
             label = str(x.get('label') or _completion_label(x))
             same = next((c for c in out if c.get('kind') == 'stat' and c['label'] == label), None)
             if same and w == 'completion':
@@ -1298,6 +1300,11 @@ def patch_edits(body):
         raise ValueError('stacks must be true or false')    # the bank's opt-in to its extra 85,000 stacks
     if any(isinstance(c, dict) and not isinstance(c.get('repair', False), bool) for c in edits['money']):
         raise ValueError('repair must be true or false')    # the BuckMe limit fix (issue #19)
+    if 'vehicles' in body:
+        if not isinstance(body['vehicles'], list) or len(body['vehicles']) > 128:
+            raise ValueError('vehicles must be a list of at most 128 edits')
+        if body['vehicles']:
+            edits['vehicles'] = body['vehicles']
     if body.get('completion'):
         c = body['completion']
         if not isinstance(c, dict):

@@ -322,6 +322,10 @@ def apply(b, edits):
     and armour, player.py's 'lucia', 'jason' and 'relationship', levels.py's 'levels', growth.py's 'growth' and fog.py's
     'fog'."""
     b, log = _apply_core(b, edits)
+    if edits.get('vehicles'):
+        import vehicle_editor
+        b, vlog = vehicle_editor.apply(b, edits['vehicles'])
+        log += vlog
     if edits.get('raw'):
         import savebrowse
         try:

@@ -153,6 +153,8 @@ def translate(src, dst, edits):
         out['guns'] = g
     for c in edits.get('raw') or []:
         skipped.append({'part': 'raw', 'label': _label(c, 'Save data'), 'why': 'raw'})
+    for c in edits.get('vehicles') or []:
+        skipped.append({'part': 'vehicles', 'label': _label(c, 'License plate'), 'why': 'raw'})
     if _try(dst, out) is None:
         return out, skipped
     # something doesn't fit that save: try each part on its own and leave out the ones it refuses
