@@ -163,6 +163,26 @@ def edit(data, edits, codec_path=None, output_format=None, provider=None):
                  "changed": changed != plain, "verified": True, "edits": log}
 
 
+def compare_files(before, after, codec_path=None, section=None, provider=None):
+    """Compare two inner saves, with globally bounded samples and explicit Law status."""
+    if section is not None and (not isinstance(section, str) or len(section) != 8 or any(c not in "0123456789abcdefABCDEF" for c in section)):
+        raise ValueError("Section must be an eight-digit hex hash")
+    if kind(before) == "ASAV" or kind(after) == "ASAV":
+        provider = provider or codec(codec_path)
+    a = decode(before, codec_path, provider)
+    b = decode(after, codec_path, provider)
+    result = local_analysis.compare_bytes(a, b, limit=100, total_limit=500,
+                                           section=int(section,16) if section else None)
+    sa, sb = local_analysis.load(a), local_analysis.load(b)
+    law = 0x138c815f
+    result["scriptLaw"] = {"beforePresent": law in sa, "afterPresent": law in sb,
+                           "identical": sa[law][1] == sb[law][1] if law in sa and law in sb else None}
+    result["inputFormats"] = [kind(before), kind(after)]
+    result["inputSha256"] = [sha(before), sha(after)]
+    result["note"] = "Read-only positional comparison. Array reordering can cause apparent changes. No runtime cheat effect is inferred."
+    return result
+
+
 def write_verified(destination, out, report):
     """Stage and verify the whole file, then publish without replacing any existing path."""
     destination = Path(destination)
@@ -217,6 +237,10 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("probe", help="Read-only file classification and SHA-256")
     s.add_argument("source")
+    s = sub.add_parser("compare", help="Compare two inner JSAV/ASAV saves without modifying them")
+    s.add_argument("before")
+    s.add_argument("after")
+    s.add_argument("--section", help="Optional eight-digit section hash")
     s = sub.add_parser("inspect")
     s.add_argument("source")
     s = sub.add_parser("edit-copy")
@@ -234,6 +258,8 @@ def main():
     a = parser.parse_args()
     if a.command == "probe":
         result = probe(read_file(a.source))
+    elif a.command == "compare":
+        result = compare_files(read_file(a.before), read_file(a.after), a.codec, a.section)
     elif a.command == "inspect":
         result = inspect(read_file(a.source), a.codec)
     elif a.command == "extract":

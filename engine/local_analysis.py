@@ -136,11 +136,22 @@ def changes(a,b,path=()):
         yield path,'value',small(a),small(b)
 
 def compare(old,new,limit=200):
-    if not 0<=limit<=10000:
+    a,sa=read(old); b,sb=read(new)
+    return _compare_sections(a,b,sa,sb,limit,None,None)
+
+
+def compare_bytes(a,b,limit=200,total_limit=None,section=None):
+    return _compare_sections(a,b,load(a),load(b),limit,total_limit,section)
+
+
+def _compare_sections(a,b,sa,sb,limit,total_limit,section):
+    if not 0<=limit<=10000 or (total_limit is not None and not 0<=total_limit<=10000):
         raise ValueError('limit must be 0..10000')
-    a, sa=read(old); b,sb=read(new)
     rows=[]
+    remaining=total_limit
     for h in sorted(sa.keys() | sb.keys()):
+        if section is not None and h != section:
+            continue
         x,y=sa.get(h),sb.get(h)
         if x and y and x[1]==y[1]:
             continue
@@ -149,14 +160,17 @@ def compare(old,new,limit=200):
             count=0; samples=[]
             for p,k,oldv,newv in changes(x[2],y[2]):
                 count+=1
-                if len(samples)<limit:
+                if len(samples)<limit and (remaining is None or remaining>0):
                     samples.append({'path':list(p),'label':readable(p),'kind':k,'old':oldv,'new':newv})
+                    if remaining is not None:
+                        remaining-=1
             row.update(changes=count,samples=samples,truncated=count>len(samples),formatOnly=count==0)
         else:
             row.update(changes=None,status='added' if y else 'removed')
         rows.append(row)
     return {'oldBytes':len(a),'newBytes':len(b),'oldSha256':digest(a),'newSha256':digest(b),'changedSections':rows,
-            'unchangedSections':len(sa.keys() & sb.keys())-sum(h in sa and h in sb and sa[h][1]!=sb[h][1] for h in sa.keys() & sb.keys())}
+            'unchangedSections':sum(sa[h][1]==sb[h][1] for h in sa.keys() & sb.keys() if section is None or h==section),
+            'sectionFilter':None if section is None else '%08x'%section}
 
 def hexview(path,offset=0,length=256):
     data,_=read(path)
