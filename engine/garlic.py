@@ -15,6 +15,8 @@ NOWIN = 0x08000000 if os.name == 'nt' else 0
 # GarlicSaves takes at most so many jobs a minute from each worker key. A rate limit that comes without a Retry-After is
 # taken to last this many seconds.
 RATE_WINDOW = 60
+MAX_RESULT_BYTES = 512 * 1024 * 1024
+MAX_RESULT_MEMBERS = 4096
 
 # The sign-in: GarlicSaves' device authorisation, adapted from GarlicTransfer 0.4.0 (electron/device_auth.cjs, GPL-3.0).
 DEVICE_NAME = 'ViceHex'     # what GarlicSaves calls this installation: the app's name, nothing about the computer
@@ -442,58 +444,94 @@ class Garlic:
             self._refusal(status, headers, body)
             raise GarlicError('result: HTTP %d' % status)
 
+    @staticmethod
+    def _checked_members(zf):
+        """Bound cloud archives before reading and reject ambiguous paths."""
+        import stat
+        infos = zf.infolist()
+        if not infos or len(infos) > MAX_RESULT_MEMBERS:
+            raise GarlicError('unexpected archive member count')
+        total, names, files = 0, set(), set()
+        for item in infos:
+            parts = item.filename.rstrip('/').split('/')
+            if (not parts or any(not part or part in ('.', '..') or part.endswith((' ', '.'))
+                                 or any(ord(c) < 32 or c in '\\:<>"|?*' for c in part)
+                                 or re.fullmatch(r'(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])', part.split('.')[0])
+                                 for part in parts)
+                    or '\x00' in item.orig_filename or stat.S_ISLNK(item.external_attr >> 16)
+                    or item.flag_bits & 1 or item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
+                raise GarlicError('unsafe archive')
+            key = '/'.join(parts).casefold()
+            if key in names:
+                raise GarlicError('duplicate archive member')
+            names.add(key)
+            if not item.is_dir():
+                files.add(key)
+            total += item.file_size
+            if total > MAX_RESULT_BYTES:
+                raise GarlicError('archive exceeds size limit')
+        if any('/'.join(n.split('/')[:i]) in files for n in names for i in range(1,len(n.split('/')))):
+            raise GarlicError('archive path collision')
+        return infos
+
     def decrypt(self, image_path, out_dir, on_status=None):
-        """Encrypted image -> extracted into out_dir; returns the top-level folder."""
+        """Encrypted image -> verified archive extraction into a fresh directory."""
         jid = self._submit({'operation': 'decrypt', 'include_sce_sys': 'true', 'platform': 'ps5'}, image_path, os.path.basename(image_path))
         self._wait(jid, on_status=on_status)
-        z = os.path.join(out_dir, os.path.basename(image_path) + '.zip')
-        os.makedirs(out_dir, exist_ok=True)
-        self._result(jid, z)
-        with zipfile.ZipFile(z) as zf:
-            for i in zf.infolist():                         # guard against path traversal
-                n = i.filename.replace('\\', '/')
-                if n.startswith('/') or '..' in n.split('/') or ':' in n:
-                    raise GarlicError('unsafe archive')
-            zf.extractall(out_dir)
-            top = zf.infolist()[0].filename.split('/')[0]
-        os.remove(z)
-        return os.path.join(out_dir, top)
+        root = Path(out_dir)
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.vicehex-decrypt-', dir=root) as tmp:
+            archive = Path(tmp) / 'result.zip'
+            self._result(jid, archive)
+            with zipfile.ZipFile(archive) as zf:
+                infos = self._checked_members(zf)
+                tops = {i.filename.split('/')[0] for i in infos}
+                if len(tops) != 1 or not any('/' in i.filename and not i.is_dir() for i in infos):
+                    raise GarlicError('unexpected decrypt result layout')
+                top = tops.pop()
+                target = root / top
+                if target.exists() or target.is_symlink():
+                    raise GarlicError('decrypt destination already exists')
+                extract = Path(tmp) / 'extracted'
+                zf.extractall(extract)
+                if not (extract / top).is_dir():
+                    raise GarlicError('unexpected decrypt result layout')
+            os.rename(extract / top, target)
+        return str(target)
+
+    def _image_result(self, jid, out_path):
+        target = Path(out_path)
+        with tempfile.TemporaryDirectory(prefix='.vicehex-image-', dir=target.parent) as tmp:
+            archive = Path(tmp) / 'result.zip'
+            self._result(jid, archive)
+            staged = Path(tmp) / 'image'
+            with zipfile.ZipFile(archive) as zf:
+                files = [i for i in self._checked_members(zf) if not i.is_dir()]
+                if len(files) != 1 or files[0].file_size < 0x1000:
+                    raise GarlicError('unexpected encrypted image result')
+                with zf.open(files[0]) as src, staged.open('wb') as dst:
+                    first = src.read(2)
+                    if first == b'PK':
+                        raise GarlicError('result is not a save image')
+                    dst.write(first)
+                    shutil.copyfileobj(src, dst, length=1024 * 1024)
+                    dst.flush()
+                    os.fsync(dst.fileno())
+                if staged.stat().st_size != files[0].file_size:
+                    raise GarlicError('incomplete encrypted image')
+            os.replace(staged, target)
+        return out_path
 
     def encrypt(self, workspace_zip, account_id_hex, out_path, on_status=None):
         jid = self._submit({'operation': 'encrypt', 'account_id': account_id_hex, 'platform': 'ps5'}, workspace_zip, 'workspace.zip')
         self._wait(jid, on_status=on_status)
-        z = out_path + '.zip'
-        self._result(jid, z)
-        with zipfile.ZipFile(z) as zf:
-            files = [i for i in zf.infolist() if not i.is_dir()]
-            if len(files) != 1:
-                raise GarlicError('unexpected encrypt result')
-            data = zf.read(files[0])
-        os.remove(z)
-        if len(data) < 0x1000 or data[:2] == b'PK':
-            raise GarlicError('encrypt result is not a save image')
-        with open(out_path, 'wb') as f:
-            f.write(data)
-        return out_path
+        return self._image_result(jid, out_path)
 
     def resign(self, image_path, account_id_hex, out_path, on_status=None):
-        """An encrypted save image -> the same save signed for another PSN account (GarlicSaves' resign job), written to
-        out_path. account_id_hex is in the order param.sfo stores it, the same as encrypt takes."""
+        """An encrypted save image -> the same save signed for another PSN account."""
         jid = self._submit({'operation': 'resign', 'account_id': account_id_hex, 'platform': 'ps5'}, image_path, os.path.basename(image_path))
         self._wait(jid, on_status=on_status)
-        z = out_path + '.zip'
-        self._result(jid, z)
-        with zipfile.ZipFile(z) as zf:
-            files = [i for i in zf.infolist() if not i.is_dir()]
-            if len(files) != 1:
-                raise GarlicError('unexpected resign result')
-            data = zf.read(files[0])
-        os.remove(z)
-        if len(data) < 0x1000 or data[:2] == b'PK':
-            raise GarlicError('resign result is not a save image')
-        with open(out_path, 'wb') as f:
-            f.write(data)
-        return out_path
+        return self._image_result(jid, out_path)
 
     # ---- the sign-in: GarlicSaves' device authorisation ----
     def _device(self, path, obj):

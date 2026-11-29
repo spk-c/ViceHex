@@ -201,6 +201,11 @@ def import_save(assets, entry_id, filename, source):
         return result
     finally:
         if not keep_recovery:
+            # Remove the pending marker BEFORE deleting any backup payload.
+            # An interruption during cleanup must not leave a pending marker
+            # that points at already deleted recovery files.
+            (directory / "pending.json").unlink(missing_ok=True)
+            _sync_directory(directory)
             shutil.rmtree(directory, ignore_errors=True)
 
 

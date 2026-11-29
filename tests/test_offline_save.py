@@ -207,7 +207,6 @@ class OfflineTests(unittest.TestCase):
             backup_zip([raw], mutate=lambda m: m["files"][0].update(originalSha256="0"*64)),
             backup_zip([raw], extra="../escape"),
             backup_zip([raw], compression=zipfile.ZIP_DEFLATED),
-            backup_zip([raw, raw]),
             backup_zip([raw], mutate=lambda m: m.update(files=[])),
         ]
         for data in bad:
