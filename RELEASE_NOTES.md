@@ -1,4 +1,14 @@
-## ViceHex 1.38.1 - Save integrity and stability update (Public Beta)
+## ViceHex 1.39.0 - Presets and advanced story editing (source preview)
+
+- Local weapon presets: transfer compatible observed component differences for the same model/kit, with exclusions shown.
+- Vehicle presets: transfer validated plate and observed RGB-like values for a unique matching model and layout; not a full tuning/model import.
+- Inventory transfer: supported consumable quantities; existing wardrobe donor import remains separate.
+- Reusable Max Everything policy: supported existing cash/checking, known ammo loads, consumables, health and armour. Preview before export; no arbitrary stat changes or story unlocks.
+- Offline preview binds target/reference SHA-256 digests and verifies the rebuilt JSAV or ASAV round trip. Originals stay untouched.
+
+Experimental source preview. No new desktop package or public release has been verified for 1.39.0 yet. Real in-game loading, full presets and expanded transfer support remain open.
+
+## Previous: ViceHex 1.38.1 - Save integrity and stability update (Public Beta)
 
 ### Bug fixes and reliability
 

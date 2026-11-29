@@ -1,3 +1,10 @@
 *{box-sizing:border-box}body{margin:0;background:#10131e;color:#edf0fa;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px 20px 60px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#aab3cd;font-size:.8rem}a{color:#8ed8de}h1{font-size:clamp(2rem,4vw,3rem);margin-bottom:0}h2{font-size:1.15rem;margin-top:0}section{border:1px solid #343b50;border-radius:12px;padding:22px;margin-top:20px;background:#191e2d}p,footer{color:#bac3d9}label{display:block;font-weight:600;margin:12px 0 6px}#drop{border:1px dashed #7b8fa8;padding:22px;border-radius:8px;cursor:pointer;text-align:center}#drop.active{background:#294358}button,select,textarea,input{font:inherit;color:inherit}button,select{background:#253047;border:1px solid #4b5a74;padding:8px 14px;border-radius:7px;margin:6px 6px 6px 0}button:not(:disabled){cursor:pointer}button:disabled{opacity:.45}#export{background:#24616b}textarea{width:100%;background:#10131e;border:1px solid #4b5a74;border-radius:8px;padding:12px;font-family:monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.83rem;color:#c5d5e8}footer{margin-top:24px;font-size:.9rem}:focus-visible{outline:2px solid #8ed8de;outline-offset:3px}#status{min-height:1.5em}
 
 .field-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #343b50}.field-row input{width:125px;max-width:45%;background:#10131e;border:1px solid #4b5a74;border-radius:6px;padding:6px}.field-row label{margin:0}.field-row small{color:#bac3d9}
+section, .actions, #preset-policy, #preset-reference {min-width:0}
+button,select,input[type=file]{max-width:100%}
+button{white-space:normal;overflow-wrap:anywhere}
+#preset-policy .actions{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+#preset-policy label{margin:4px 0}
+#preset-details{max-height:24rem;overflow:auto}
+@media(max-width:480px){main{padding:18px 12px 40px}section{padding:16px}select,input[type=file]{width:100%}header{flex-wrap:wrap}}

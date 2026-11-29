@@ -1,7 +1,7 @@
 'use strict';
 const byId = id => document.getElementById(id);
 let file = null, inspected = null, report = null, busy = false, comparison = null;
-let victoryBase = null, victoryBusy = false, ps5Base = null, wardrobePreview = null;
+let victoryBase = null, victoryBusy = false, ps5Base = null, wardrobePreview = null, presetPreview = null;
 const victoryIds = ['victory-local','victory-zip','victory-slot','victory-load','victory-visual','victory-backup','victory-export','victory-compare','victory-convert','victory-extract','victory-template','victory-chives','victory-replacement'];
 function controls() {
   const blocked = busy || victoryBusy;
@@ -17,11 +17,12 @@ function controls() {
   byId('file').disabled = blocked;
   victoryControls();
   wardrobeControls();
+  presetControls();
 }
 function status(text) { byId('status').textContent = text; }
 function choose(next) {
   if (busy) return;
-  file = null; inspected = null; report = null; clearComparison(); clearWardrobe();
+  file = null; inspected = null; report = null; clearComparison(); clearWardrobe(); clearPresets();
   byId('info').textContent = ''; byId('report').textContent = ''; byId('fields').replaceChildren();
   byId('edits').value = '{}'; byId('early').checked = false;
   if (next && next.size > 0 && next.size <= 64 * 1024 * 1024) {
@@ -173,6 +174,71 @@ async function wardrobeAction(importing) {
 byId('wardrobe-list').onclick=()=>wardrobeAction(false);
 byId('wardrobe-export').onclick=()=>wardrobeAction(true);
 
+function currentPolicy(){
+  return {version:1,...Object.fromEntries([...document.querySelectorAll('[data-max-key]')].map(e=>[e.dataset.maxKey,e.checked]))};
+}
+function clearPresets(){
+  presetPreview=null;
+  byId('preset-selection').replaceChildren(new Option('Select a preset',''));
+  byId('preset-details').textContent='';
+  byId('preset-status').textContent='';
+}
+function presetControls(){
+  const blocked=busy||victoryBusy, max=byId('preset-mode').value==='max';
+  byId('preset-reference').hidden=max;byId('preset-policy').hidden=!max;
+  for(const id of ['preset-mode','preset-donor','preset-character','preset-selection','preset-save','preset-load'])byId(id).disabled=blocked;
+  document.querySelectorAll('[data-max-key]').forEach(e=>e.disabled=blocked);
+  byId('preset-preview').disabled=blocked||!file||(!max&&!byId('preset-donor').files.length);
+  byId('preset-export').disabled=blocked||!presetPreview||!byId('preset-selection').value;
+}
+for(const id of ['preset-mode','preset-donor','preset-character'])byId(id).addEventListener('change',()=>{clearPresets();controls();});
+document.querySelectorAll('[data-max-key]').forEach(e=>e.addEventListener('change',()=>{clearPresets();controls();}));
+byId('preset-save').onclick=()=>download(JSON.stringify(currentPolicy(),null,2),'ViceHex-profile.json');
+byId('preset-load').onchange=async e=>{
+  const selected=e.target.files[0];if(!selected||busy||victoryBusy)return;
+  try{
+    if(selected.size>4096)throw new Error('Profile too large');
+    const p=JSON.parse(await selected.text()),keys=Object.keys(currentPolicy());
+    if(!p||Array.isArray(p)||typeof p!=='object'||Object.keys(p).length!==keys.length||p.version!==1||keys.filter(k=>k!=='version').some(k=>typeof p[k]!=='boolean'))throw new Error('Invalid version 1 profile');
+    document.querySelectorAll('[data-max-key]').forEach(e=>e.checked=p[e.dataset.maxKey]);
+    clearPresets();controls();byId('preset-status').textContent='Profile loaded. Preview before applying.';
+  }catch(err){byId('preset-status').textContent=err.message;}
+  finally{e.target.value='';}
+};
+byId('preset-selection').onchange=()=>{
+  const selected=presetPreview?.options.find(x=>x.id===byId('preset-selection').value);
+  byId('preset-details').textContent=selected?JSON.stringify({changes:selected.edits,excluded:selected.skipped},null,2):'';
+  controls();
+};
+async function presetAction(importing){
+  const mode=byId('preset-mode').value, character=byId('preset-character').value;
+  const reference=mode==='max'?new Blob([JSON.stringify(currentPolicy())]):byId('preset-donor').files[0];
+  if(!file||!reference||busy||victoryBusy||importing&&(!presetPreview||!byId('preset-selection').value))return;
+  if(reference.size<1||reference.size>64*1024*1024){byId('preset-status').textContent='Invalid reference size.';return;}
+  if(!importing)clearPresets();
+  const headers={'Content-Type':'application/octet-stream','X-ViceHex-Mode':mode,'X-ViceHex-Character':character};
+  if(importing)Object.assign(headers,{'X-ViceHex-Item':byId('preset-selection').value,'X-ViceHex-Target-Sha':presetPreview.targetSha256,'X-ViceHex-Donor-Sha':presetPreview.donorSha256});
+  busy=true;controls();byId('preset-status').textContent='Checking locally…';
+  try{
+    const response=await fetch('/api/offline/presets/'+(importing?'import':'list'),{method:'POST',headers,body:pair(file,reference)});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.detail||result.error||'Preset failed');
+    if(importing){
+      if(!result.report?.verified||typeof result.output!=='string')throw new Error('Unverified output');
+      download(Uint8Array.from(atob(result.output),c=>c.charCodeAt(0)),'ViceHex-'+mode+'-preset.'+result.report.format.toLowerCase());
+      byId('preset-status').textContent='Verified copy downloaded. Originals unchanged. Test in-game.';
+    }else{
+      presetPreview=result.report;
+      byId('preset-selection').replaceChildren(new Option('Select a preset',''),...presetPreview.options.map(r=>new Option(r.name,r.id)));
+      if(presetPreview.options.length===1){byId('preset-selection').value=presetPreview.options[0].id;byId('preset-selection').onchange();}
+      byId('preset-status').textContent=presetPreview.options.length+' compatible presets. Check the preview and exclusions.';
+    }
+  }catch(e){byId('preset-status').textContent=e.message;}
+  finally{busy=false;controls();}
+}
+byId('preset-preview').onclick=()=>presetAction(false);
+byId('preset-export').onclick=()=>presetAction(true);
+
 function clearComparison() {
   comparison = null;
   byId('compare-summary').textContent = '';
@@ -288,7 +354,7 @@ byId('victory-extract').onclick=()=>victoryAction(async()=>{
 });
 for(const id of ['victory-slot','victory-template','victory-chives','victory-replacement','file']) byId(id).addEventListener('change',victoryControls);
 drop.addEventListener('drop',victoryControls);
-fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('victory-tools').hidden=false;byId('wardrobe-import').hidden=false;controls();}}).catch(()=>{});
+fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('victory-tools').hidden=false;byId('wardrobe-import').hidden=false;byId('save-presets').hidden=false;controls();}}).catch(()=>{});
 
 function ps5Controls() {
   const blocked = busy || victoryBusy;

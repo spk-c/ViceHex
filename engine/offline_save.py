@@ -448,3 +448,44 @@ def wardrobe_transfer(target, donor, character, item=None, provider=None):
         out=changed
     report.update(verified=True,item=item,outputSha256=sha(out))
     return out,report
+
+def preset_transfer(target, reference, mode, character, selection=None, provider=None):
+    """Stateless preview/export, with a policy JSON or compatible save as reference."""
+    import save_presets
+    if mode not in save_presets.MODES:
+        raise ValueError('Invalid preset mode')
+    fmt=kind(target)
+    if fmt=='ASAV' or (mode!='max' and kind(reference)=='ASAV'):
+        provider=provider or codec()
+    a=decode(target,provider=provider)
+    b=reference if mode=='max' else decode(reference,provider=provider)
+    report={'mode':mode,'character':character,'format':fmt,'targetSha256':sha(target),
+            'donorSha256':sha(reference),'options':[]}
+    before=validate_plain(a)
+    if mode=='max':
+        import world
+        allowed={money.SEC_INV,money.SEC_STAT,money.SEC_LEDGER,world.PED,world.LOOKS}
+    elif mode=='vehicles':
+        import vehicle_editor
+        allowed={vehicle_editor.SEC}
+    else:
+        allowed={money.SEC_INV}
+    for ident,label,changed,log,skipped in save_presets.plans(a,b,mode,character):
+        after=validate_plain(changed)
+        if before.keys()!=after.keys() or any(before[k][1]!=after[k][1] for k in before if k not in allowed):
+            raise ValueError('Unexpected changed section')
+        option={'id':ident,'name':label,'edits':log,'skipped':skipped}
+        if selection is None:
+            report['options'].append(option)
+            continue
+        if selection!=ident:continue
+        if fmt=='ASAV':
+            out,ok=provider.encrypt_save(changed,target,log=lambda _:None)
+            if not ok or kind(out)!='ASAV' or not same_template_identity(out,target) or decode(out,provider=provider)!=changed:
+                raise ValueError('ASAV preset round-trip failed')
+        else:
+            out=changed
+        report.update(verified=True,selection=option,outputSha256=sha(out))
+        return out,report
+    if selection is not None:raise ValueError('Unsupported or stale preset')
+    return None,report

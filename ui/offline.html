@@ -33,6 +33,17 @@
 <label for="wardrobe-item">Compatible garment</label><select id="wardrobe-item"><option value="">Select a garment</option></select>
 <button id="wardrobe-export" disabled>Import garment &amp; download verified copy</button>
 <p id="wardrobe-status" role="status" aria-live="polite"></p></section>
+<section id="save-presets" hidden><h2>Presets &amp; transfers (experimental)</h2>
+<p>Choose a target above. Import only supported changes from a compatible reference, or maximize known existing values. A preview is required; downloads never overwrite either source. Pending JSON edits are not included.</p>
+<label for="preset-mode">Operation</label><select id="preset-mode"><option value="weapons">Weapon preset</option><option value="vehicles">Vehicle preset (plate / RGB candidate)</option><option value="inventory">Inventory transfer (supported consumables)</option><option value="max">Max Everything (supported values)</option></select>
+<div id="preset-reference"><label for="preset-donor">Reference save (ASAV / JSAV)</label><input id="preset-donor" type="file"><label for="preset-character">Character (weapons / inventory)</label><select id="preset-character"><option value="lucia">Lucia</option><option value="jason">Jason</option></select></div>
+<div id="preset-policy" hidden><p>Reusable profile: only checked groups. Does not advance missions, unlock cheats, add weapons or change arbitrary stats.</p>
+<div class="actions"><label><input type="checkbox" data-max-key="health" checked> Health</label><label><input type="checkbox" data-max-key="armour" checked> Armour</label><label><input type="checkbox" data-max-key="ammo" checked> Known ammo loads</label><label><input type="checkbox" data-max-key="consumables" checked> Observed consumables</label><label><input type="checkbox" data-max-key="cash" checked> Existing cash</label><label><input type="checkbox" data-max-key="checking" checked> Existing checking</label></div>
+<div class="actions"><button id="preset-save">Save profile JSON</button><label for="preset-load">Load profile JSON</label><input id="preset-load" type="file" accept=".json,application/json"></div></div>
+<button id="preset-preview" disabled>Preview supported changes</button>
+<label for="preset-selection">Available preset</label><select id="preset-selection"><option value="">Select a preset</option></select>
+<pre id="preset-details"></pre><button id="preset-export" disabled>Apply &amp; download verified copy</button><p id="preset-status" role="status" aria-live="polite"></p>
+</section>
 <section><h2>3. Compare two saves (read-only)</h2>
 <p>The file selected above is the baseline. Select a second inner ASAV or JSAV; compare all sections or one known section. An identical ScriptLaw block does not prove a runtime cheat effect.</p>
 <label for="compare-file">Second save</label><input id="compare-file" type="file">

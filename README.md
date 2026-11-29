@@ -79,8 +79,11 @@ The converter retains destination slot metadata and verifies the decoded result 
 | Local research | Compare JSAV / ASAV files, explore unknown hashes and inspect binary data |
 | Save converter | PS5 → Xbox ASAV v2; compatible VIctory / Whiplash profile ZIP workflow (current source) |
 | Local workspace | Up to 16 saves, individual original backups, verified batch edits and ZIP exports |
+| Presets & transfers (1.39.0 source preview) | Same-model weapon component variants, vehicle plate/RGB candidate, supported consumable quantities and reusable max-value profiles; preview and verified export |
 
 ViceHex runs a local web panel with its own Vice City-inspired design and multiple interface languages. It does not automatically check for or install updates.
+
+The 1.39.0 source preview adds local reference presets and reusable max-value profiles. These features are experimental and not included in the older public downloads. See [preset workflow](docs/PRESET_RESEARCH.md) for limitations and supported fields.
 
 ## Download
 

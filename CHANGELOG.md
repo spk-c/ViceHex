@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.39.0 (source preview)
+
+- Add local, reference-backed weapon configuration and vehicle plate/RGB presets, and supported consumable quantity transfers.
+- Add reusable versioned max-value profiles, previewed against each target save, with explicit group selection and same-format verified export.
+- Bind preset exports to input digests, validate exact compatible save version for reference transfers, and reject unexpected section changes.
+- Add six preset regression tests, local HTTP/ASAV test-codec coverage and responsive preview/profile browser checks.
+- Improve local file workspace layout on narrow screens.
+
 ## 1.38.1 (preview)
 
 - Record maintainer-reported success with the new editor functions after commit 62c04c4. Platform, individual configurations and save/reload persistence were not specified; experimental safeguards remain enabled.

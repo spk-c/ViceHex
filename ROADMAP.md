@@ -51,6 +51,11 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Experimental paired spawn-position relocation and read-only faction/law heat counts (eight decoded save round trips in memory).
 - [ ] Validate loading at known safe coordinates and collect nonzero heat samples before enabling heat changes.
 
+- [x] Local experimental weapon preset transfer of supported component differences; vehicle plate/RGB preset and supported consumable transfer.
+- [x] Reusable versioned max-value policy profiles and verified same-format preview/export.
+- [ ] Expand preset coverage to controlled full weapon configurations, vehicle tuning/ownership and more inventory types; verify actual in-game loading.
+- [ ] Build and smoke-test v1.39.0 desktop packages before publishing a release.
+
 ## Next: reliability
 
 - [ ] Verify a complete backup, edit, encrypt and restore cycle on an owned PS5.

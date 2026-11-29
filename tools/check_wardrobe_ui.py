@@ -16,6 +16,11 @@ const originalFetch=window.fetch;
 window.fetch=async (url, opts)=>{
  const path=String(url);
  if(path==='/api/offline/status')return new Response(JSON.stringify({offlineOnly:true}));
+ if(path.startsWith('/api/offline/presets/')){
+   requests.push({path,headers:opts.headers,body:opts.body});
+   const report={character:'lucia',format:'JSAV',targetSha256:'a'.repeat(64),donorSha256:'b'.repeat(64),options:[{id:'max',name:'Max supported values',edits:[{label:'Health',from:100,to:250}],skipped:[]}]};
+   return new Response(JSON.stringify(path.endsWith('/import')?{report:{...report,verified:true},output:'SlNBVg=='}:{report}));
+ }
  if(path.startsWith('/api/offline/wardrobe/')){
    requests.push({path,headers:opts.headers,body:opts.body});
    const report={character:'lucia',format:'JSAV',targetSha256:'a'.repeat(64),donorSha256:'b'.repeat(64),options:[{id:'12345678',name:'Demo shirt'}]};
@@ -54,8 +59,27 @@ window.addEventListener('DOMContentLoaded',()=>{
    check($('wardrobe-export').disabled,'character invalidates preview');
    check($('wardrobe-item').options.length===1,'old selection cleared');
    check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'no page overflow');
-   document.documentElement.dataset.wardrobeResult=failures.length?'FAIL: '+failures.join('; '):'PASS';
+   check(!$('save-presets').hidden,'presets visible');
+   $('preset-mode').value='max';$('preset-mode').dispatchEvent(new Event('change'));
+   check(!$('preset-preview').disabled,'max preview enabled');
+   $('preset-preview').click();
  },1100);
+ setTimeout(()=>{
+   check($('preset-selection').value==='max','preset selected');
+   check($('preset-details').textContent.includes('Health'),'preview rendered');
+   check(!$('preset-export').disabled,'preset export enabled');
+   $('preset-export').click();
+ },1450);
+ setTimeout(()=>{
+   check(downloaded==='ViceHex-max-preset.jsav','max output downloaded');
+   check(requests[3]?.headers['X-ViceHex-Mode']==='max','mode submitted');
+   $('preset-save').click();
+   check(downloaded==='ViceHex-profile.json','profile downloaded');
+   const checkbox=document.querySelector('[data-max-key="health"]');checkbox.checked=false;checkbox.dispatchEvent(new Event('change'));
+   check($('preset-export').disabled,'policy invalidates preview');
+   check(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'preset no overflow');
+   document.documentElement.dataset.wardrobeResult=failures.length?'FAIL: '+failures.join('; '):'PASS';
+ },1850);
 });
 </script>"""
 
@@ -74,7 +98,7 @@ def main():
         try:
             for width,height in ((1440,1000),(1024,768),(390,844),(360,800)):
                 r=subprocess.run([sys.argv[1],'--headless=new','--no-sandbox','--disable-gpu',
-                     f'--window-size={width},{height}','--virtual-time-budget=2200','--dump-dom',
+                     f'--window-size={width},{height}','--virtual-time-budget=3000','--dump-dom',
                      f'http://127.0.0.1:{server.server_port}/offline.html'],capture_output=True,check=True,timeout=30)
                 found=re.search(r'data-wardrobe-result="([^"]+)"',r.stdout.decode('utf-8',errors='replace'))
                 result=found.group(1) if found else 'No result'

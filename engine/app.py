@@ -32,7 +32,7 @@ if DESKTOP and not DATA.exists() and (APP_SUPPORT / 'SaveGarage').is_dir():
 # GarlicTransfer (Electron) user-data folder, used to reuse a pairing it already made.
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 OFFLINE_ONLY = os.environ.get('VICEHEX_OFFLINE_ONLY') == '1'
-VERSION = '1.38.1'
+VERSION = '1.39.0'
 PORT = int(os.environ.get('VICEHEX_PORT', '7284' if OFFLINE_ONLY else '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless VICEHEX_HOST says otherwise. VICEHEX_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1929,7 +1929,7 @@ class H(BaseHTTPRequestHandler):
             # For edit requests the first 4 bytes encode the length of UTF-8 JSON
             # metadata. This avoids HTTP header limits for large edit sets.
             max_meta = 1024 * 1024
-            if path in ('/api/offline/wardrobe/list','/api/offline/wardrobe/import'):
+            if path in ('/api/offline/wardrobe/list','/api/offline/wardrobe/import','/api/offline/presets/list','/api/offline/presets/import'):
                 if not 6 <= n <= 2 * offline_save.MAX_SIZE + 4:
                     return self._reject_post(413, 'invalid_size')
                 size, = struct.unpack('<I', self.rfile.read(4))
@@ -1945,7 +1945,11 @@ class H(BaseHTTPRequestHandler):
                     if (not item or self.headers.get('X-ViceHex-Target-Sha')!=offline_save.sha(first)
                             or self.headers.get('X-ViceHex-Donor-Sha')!=offline_save.sha(second)):
                         raise ValueError('Missing or stale wardrobe preview')
-                out, report=offline_save.wardrobe_transfer(first,second,character,item)
+                if '/presets/' in path:
+                    mode=self.headers.get('X-ViceHex-Mode')
+                    out, report=offline_save.preset_transfer(first,second,mode,character,item)
+                else:
+                    out, report=offline_save.wardrobe_transfer(first,second,character,item)
                 return self._send(200, {'report':report, **({'output':base64.b64encode(out).decode('ascii')} if out is not None else {})})
             if path == '/api/offline/compare':
                 if not 6 <= n <= 2 * offline_save.MAX_SIZE + 4:
@@ -2093,7 +2097,7 @@ class H(BaseHTTPRequestHandler):
             path = self.path.split('?')[0]
             if OFFLINE_ONLY and path in ('/api/offline/victory/slots', '/api/offline/victory/extract', '/api/offline/victory/chives', '/api/offline/victory/compare', '/api/offline/victory/convert', '/api/offline/victory/replace', '/api/offline/victory/ps5-to-victory'):
                 return self._victory_post(path)
-            if OFFLINE_ONLY and path in ('/api/offline/wardrobe/list','/api/offline/wardrobe/import'):
+            if OFFLINE_ONLY and path in ('/api/offline/wardrobe/list','/api/offline/wardrobe/import','/api/offline/presets/list','/api/offline/presets/import'):
                 return self._offline_post(path)
             if path in ('/api/offline/inspect', '/api/offline/edit', '/api/offline/probe', '/api/offline/compare'):
                 return self._offline_post(path)
