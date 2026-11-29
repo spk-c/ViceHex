@@ -1,4 +1,8 @@
 {
+"Experimental RGB-like field": "Experimentelles RGB-ähnliches Feld",
+"Observed three-byte presets only. Not a confirmed paint colour. Test separately.": "Nur beobachtete Drei-Byte-Werte. Keine bestätigte Lackfarbe. Separat testen.",
+"Component hashes (read-only)": "Komponenten-Hashes (schreibgeschützt)",
+"Edit plates and test vehicle-state resets separately. Plate and light edits have reported PS5 success. A successful follow-up test was reported, but the individual condition/fuel results were not specified. The RGB-like field is unverified. Keep an untouched backup.": "Kennzeichen und Zustandsänderungen separat testen. Kennzeichen und Leuchten wurden auf PS5 erfolgreich gemeldet. Ein weiterer Test war erfolgreich; einzelne Reparatur-/Tankergebnisse wurden nicht angegeben. Das RGB-ähnliche Feld ist unbestätigt. Unveränderte Sicherung behalten.",
 "Edit plates and test vehicle-state resets separately. Plate and light edits have reported PS5 success. Condition reset and the fuel candidate are unverified experiments. Keep an untouched backup.": "Kennzeichen bearbeiten und Fahrzeugzustände einzeln testen. Kennzeichen und Leuchten wurden erfolgreich auf PS5 getestet (Nutzermeldung). Zustandsrücksetzung und Tank-Kandidat sind unbestätigte Experimente. Unveränderte Sicherung behalten.",
 "Experimental full condition reset": "Experimentelle Zustandsrücksetzung",
 "Replace blocks 2, 3, 4, 8 and 9 with the observed empty profile. May affect more than damage. Not PS5-tested.": "Blöcke 2, 3, 4, 8 und 9 auf das beobachtete leere Profil setzen. Kann mehr als Schäden betreffen. Nicht auf PS5 getestet.",

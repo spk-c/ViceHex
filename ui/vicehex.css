@@ -263,3 +263,7 @@ input[type="number"]:focus,input[type="search"]:focus,input.ip:focus { box-shado
 .vehicle-inspector { border-top:1px solid var(--vh-line-2); padding-top:.6rem; min-width:0; }
 .vehicle-inspector summary { cursor:pointer; font-size:.84rem; font-weight:550; }
 .vehicle-inspector .note { overflow-wrap:anywhere; margin-top:.5rem; }
+
+.component-hashes { display:flex; flex-wrap:wrap; gap:.3rem; max-height:12rem; overflow:auto; margin-block:.6rem; }
+.component-hashes code { background:var(--vh-surface-2); padding:.15rem .3rem; border-radius:3px; font-size:.75rem; }
+.vehicle-repair select { display:block; max-width:100%; margin-top:.5rem; }

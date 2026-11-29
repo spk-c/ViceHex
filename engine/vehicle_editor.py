@@ -120,6 +120,8 @@ def read_text(text):
                 entry['repairable'] = counts[ident] == 1 and bool(entry['lightCandidates'])
                 entry['conditionResettable'] = counts[ident] == 1 and bool(entry['model']) and entry['conditionCandidate']
                 entry['normalizedResettable'] = counts[ident] == 1 and bool(entry['model']) and entry['normalizedState'] is not None
+                entry['appearanceEditable'] = counts[ident] == 1 and bool(entry['model']) and entry['appearanceCandidate'] is not None
+                entry['appearancePresets'] = list(vb.APPEARANCE_PRESETS) if entry['appearanceEditable'] else []
             plate = _plate(data)
             if plate is not None:
                 pos, value = plate
@@ -133,7 +135,18 @@ def read_text(text):
 
 def read(b):
     try:
-        return read_text(fl.Save(b).text(SEC))
+        save = fl.Save(b)
+        report = read_text(save.text(SEC))
+        try:
+            import vehicle_links
+            links = vehicle_links.inspect(save.text(money.SEC_INV))
+            report['inventoryLinksAvailable'] = True
+        except (money.SaveError, fl.FeatureError, ValueError, KeyError, TypeError, IndexError):
+            links = {}
+            report['inventoryLinksAvailable'] = False
+        for row in report['records']:
+            row['inventoryLinks'] = links.get(int(row['id'],16), []) if row['id'] else []
+        return report
     except (money.SaveError, ValueError, KeyError, TypeError, IndexError, struct.error):
         return {'records': [], 'problem': 'vehicle_layout'}
 
@@ -168,11 +181,18 @@ def apply(b, changes):
             repair = change.get('repairLights', False)
             condition = change.get('resetCondition', False)
             normalized = change.get('resetNormalized', False)
-            if any(type(x) is not bool for x in (repair, condition, normalized)) or sum((repair, condition, normalized)) > 1:
+            appearance = change.get('appearancePreset')
+            if appearance is not None and (not isinstance(appearance, str) or appearance not in vb.APPEARANCE_PRESETS):
+                raise fl.FeatureError('bad_value')
+            if appearance is not None and not row.get('appearanceEditable'):
+                raise fl.FeatureError('read_only')
+            if appearance == row.get('appearanceCandidate'):
+                appearance = None
+            if any(type(x) is not bool for x in (repair, condition, normalized)) or sum((repair, condition, normalized, appearance is not None)) > 1:
                 raise fl.FeatureError('bad_request')
             if condition and not row.get('conditionResettable') or normalized and not row.get('normalizedResettable'):
                 raise fl.FeatureError('read_only')
-            reset = repair or condition or normalized
+            reset = repair or condition or normalized or appearance is not None
             new = change.get('newValue')
             if not row['editable'] and not (reset and new == row['plate']):
                 raise fl.FeatureError('read_only')
@@ -207,6 +227,11 @@ def apply(b, changes):
                 struct.pack_into('<f', edited, pos, 1.0)
                 log.append({'what':'vehicle','label':'Block 5 normalized state (fuel candidate) ('+name+')',
                             'from':old,'to':1.0})
+            if appearance is not None:
+                pos, old = vb.appearance_candidate(blocks)
+                edited[pos:pos+3] = bytes.fromhex(appearance)
+                log.append({'what':'vehicle','label':'Experimental RGB-like field ('+name+')',
+                            'from':old,'to':appearance})
             crc = zlib.crc32(edited)
             # The condition reset can change the payload length. Preserve the
             # surrounding JSON exactly; replace only this array and its CRC.

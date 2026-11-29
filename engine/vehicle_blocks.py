@@ -85,7 +85,8 @@ def inspect(blocks):
               for h,v,_ in part_states(blocks)]
     return {'layout':'extended' if 8 in blocks else 'simple',
             'blocks':[{'tag':tag,'bytes':len(data)} for tag,(_,data) in blocks.items()],
-            'partCount':count,'states':states,
+            'partCount':count,'componentHashes':[f'{h:08x}' for h in component_hashes(blocks)],'states':states,
+            'appearanceCandidate':appearance_candidate(blocks)[1] if appearance_candidate(blocks) else None,
             'lightCandidates':len(light_candidates(blocks)),
             'conditionCandidate':condition_candidate(blocks),
             'normalizedState': (struct.unpack_from('<f',blocks[5][1])[0] if normalized_candidate(blocks) else None)}
@@ -127,3 +128,28 @@ def reset_condition(data):
     if any(actual[tag][1] != EMPTY_STATE.get(tag,payload) for tag,(_,payload) in blocks.items()):
         raise ValueError('condition verification')
     return bytes(result)
+
+# Tag 6 has two observed formats. Only the marker-bearing 12-byte
+# variant contains an RGB-like triplet. Its meaning is not yet known.
+# Restrict the experiment to observed triplets, not arbitrary paint IDs.
+APPEARANCE_PRESETS = ('1f1e1d', '0d0c0a', '100c08')
+APPEARANCE_MARKER = bytes.fromhex('003dc77e94')
+
+
+def appearance_candidate(blocks):
+    if 6 not in blocks:
+        return None
+    pos,data = blocks[6]
+    if len(data) != 12 or data[3:8] != APPEARANCE_MARKER:
+        return None
+    if data[:3].hex() not in APPEARANCE_PRESETS:
+        return None
+    scalar = struct.unpack_from('<f',data,8)[0]
+    if not math.isfinite(scalar) or not 0 <= scalar <= 1:
+        return None
+    return pos,data[:3].hex()
+
+
+def component_hashes(blocks):
+    data = blocks[1][1]
+    return [h[0] for h in struct.iter_unpack('<I',data[4:])]

@@ -44,9 +44,12 @@ def ranges(a,b):
 def compare(a,b):
     old,new=records(a),records(b)
     result=[]
+    model_changes=[]
     for key in sorted(old.keys() & new.keys()):
         model,x=old[key]; other,y=new[key]
-        if model!=other:continue
+        if model!=other:
+            model_changes.append({'id':f'{key:08x}','beforeModelHash':model[::-1].hex(),'afterModelHash':other[::-1].hex()})
+            continue
         blocks=[]
         for tag in sorted(x.keys()|y.keys()):
             p=x.get(tag,(0,b''))[1];q=y.get(tag,(0,b''))[1]
@@ -58,12 +61,18 @@ def compare(a,b):
         states=[{'hash':f'{h:08x}','name':vb.NAMES.get(h),'before':before.get(h),
                  'after':after.get(h)} for h in sorted(before.keys()|after.keys())
                 if before.get(h)!=after.get(h)]
+        old_parts, new_parts = Counter(vb.component_hashes(x)), Counter(vb.component_hashes(y))
+        component_changes = {'added': [{'hash':f'{h:08x}','count':n} for h,n in sorted((new_parts-old_parts).items())],
+                             'removed': [{'hash':f'{h:08x}','count':n} for h,n in sorted((old_parts-new_parts).items())]}
+        old_appearance, new_appearance = vb.appearance_candidate(x), vb.appearance_candidate(y)
         if blocks:
             result.append({'id':f'{key:08x}','modelHash':model[::-1].hex(),
-                           'blocks':blocks,'states':states})
+                           'blocks':blocks,'states':states,'components':component_changes,
+                           'rgbCandidateBefore':old_appearance[1] if old_appearance else None,
+                           'rgbCandidateAfter':new_appearance[1] if new_appearance else None})
     return {'matched':sum(old[k][0]==new[k][0] for k in old.keys()&new.keys()),
             'beforeOnly':len(old.keys()-new.keys()),'afterOnly':len(new.keys()-old.keys()),
-            'changed':result,'warning':'Structural differences, not verified gameplay semantics.'}
+            'changed':result,'modelChanges':model_changes,'warning':'Structural differences, not verified gameplay semantics.'}
 
 
 def main():

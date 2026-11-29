@@ -36,8 +36,11 @@ window.addEventListener('DOMContentLoaded',()=>{
       assert(query('[data-repair-lights="0"]')?.checked===(profile==='vehicle'),'light reset exclusive');
       assert(query('[data-vehicle-reset="resetCondition"]')?.checked===(profile==='vehicle-condition'),'condition reset exclusive');
       assert(query('[data-vehicle-reset="resetNormalized"]')?.checked===(profile==='vehicle-fuel'),'fuel candidate exclusive');
+      assert(query('[data-vehicle-appearance="0"]')?.value===(profile==='vehicle-appearance'?'100c08':''),'appearance candidate exclusive');
+      assert(query('.component-hashes')?.textContent.includes('0x9620fe54'),'component hashes displayed');
+      assert(query('.vehicle-card')?.textContent.includes('3a96d083'),'inventory association displayed');
       assert(query('.vehicle-inspector')?.textContent.includes('headlight_l'),'stored components shown');
-      assert(query('#pending .review')?.textContent.includes(profile==='vehicle-condition'?'Experimental full condition reset':profile==='vehicle-fuel'?'Experimental fuel candidate':'Experimental light repair'),'selected reset listed in review');
+      assert(query('#pending .review')?.textContent.includes(profile==='vehicle-condition'?'Experimental full condition reset':profile==='vehicle-fuel'?'Experimental fuel candidate':profile==='vehicle-appearance'?'Experimental RGB-like field':'Experimental light repair'),'selected reset listed in review');
       assert(query('.section-head .risk.caution'),'experimental warning visible');
     }else if(profile==='missing-ammo'){
       assert(query('#tab-ammo')?.getAttribute('aria-selected')==='true','ammo selected');
@@ -83,7 +86,7 @@ def main():
         page = root / 'ui/index.html'
         page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
         for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
-            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel')):
+            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel'),(2,'vehicle-appearance')):
                 run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
                                       '--allow-file-access-from-files', f'--window-size={width},{height}',
                                       '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}&profile={profile}'],

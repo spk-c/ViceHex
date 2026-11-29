@@ -141,3 +141,35 @@ class VehicleBlockTests(unittest.TestCase):
         simple=fixture()
         with self.assertRaisesRegex(savedit.SaveError,'read_only'):
             v.apply(simple,[dict(change(simple),resetCondition=True)])
+
+    def test_appearance_presets(self):
+        r=extended()
+        raw=bytearray(v._payload(r))
+        pos=vb.parse(raw)[6][0]
+        raw[pos:pos+12]=bytes.fromhex('1f1e1d003dc77e94')+struct.pack('<f',0.5)
+        r[v.BYTES]['$data']=list(raw);r[v.CRC]=zlib.crc32(raw)
+        b=fixture([r])
+        info=v.read(b)['records'][0]
+        self.assertTrue(info['appearanceEditable'])
+        self.assertEqual(info['appearanceCandidate'],'1f1e1d')
+        self.assertEqual(len(info['componentHashes']),1)
+        result,_=v.apply(b,[dict(change(b,new=info['plate']),appearancePreset='100c08')])
+        new=v._payload(v._records(savedit.section(result,v.SEC))[1][0])
+        self.assertEqual(new[:pos],raw[:pos])
+        self.assertEqual(new[pos+3:],raw[pos+3:])
+        self.assertEqual(new[pos:pos+3],bytes.fromhex('100c08'))
+        self.assertEqual(v.read(result)['records'][0]['appearanceCandidate'],'100c08')
+        self.assertEqual(savedit.section(result,0x12345678),savedit.section(b,0x12345678))
+        for value in ('ffffff',123,True):
+            with self.assertRaisesRegex(savedit.SaveError,'bad_value'):
+                v.apply(b,[dict(change(b),appearancePreset=value)])
+        with self.assertRaisesRegex(savedit.SaveError,'bad_request'):
+            v.apply(b,[dict(change(b),appearancePreset='100c08',repairLights=True)])
+        with self.assertRaisesRegex(savedit.SaveError,'read_only'):
+            v.apply(fixture([extended()]),[dict(change(fixture([extended()])),appearancePreset='100c08')])
+
+    def test_missing_inventory_links_are_not_invented(self):
+        b=fixture([extended()])
+        report=v.read(b)
+        self.assertFalse(report['inventoryLinksAvailable'])
+        self.assertEqual(report['records'][0]['inventoryLinks'],[])

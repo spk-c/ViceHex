@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add an experimental observed RGB-triplet selector (not verified paint), read-only vehicle component hashes and registered inventory SaveKey associations.
+- Extend the local vehicle comparison tool with model, component and RGB-candidate differences.
+- Record the maintainer's successful follow-up console report without claiming separately confirmed repair or fuel behavior.
+
 - Add separately selectable experimental condition reset and normalized-state fuel candidate on recognized extended vehicle records; neither is confirmed as a repair/refuel operation.
 - Preserve CRC checks and unrelated blocks; add three regression tests and eight responsive browser checks.
 
