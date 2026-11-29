@@ -14,7 +14,7 @@ import savedit
 MAX_SIZE = 64 * 1024 * 1024
 CODEC_SHA256 = "c3d68ab1112b276d2bb91ceab80ad757e29e5216860b111b9e23ed3574605be4"
 CODEC_ENV = "VICEHEX_ASAV_CODEC"
-EDIT_KEYS = {"money", "ammo", "stats", "guns", "completion", "world", "raw", "vehicles"}
+EDIT_KEYS = {"money", "ammo", "stats", "guns", "completion", "world", "raw", "vehicles", "appearance"}
 
 
 def sha(data):

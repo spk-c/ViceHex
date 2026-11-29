@@ -2,6 +2,9 @@
 
 ## 1.38.0 (preview)
 
+- Add an Appearance tab with read-only saved outfit and cached kit inspection, and experimental character cleaning that changes only the three named dirt/sweat scalars.
+- Include offline export support, four regression tests and four additional responsive browser checks.
+
 - Inspect registered vehicle item, preset, owner, parking, property, mod-shop and radio associations; normalize signed SaveKeys for comparison.
 - Add isolated experimental RepairCosts reset for observed small amounts on validated model/item pairs. It does not repair the vehicle or guarantee free repairs in-game.
 - Add three regression tests and four responsive browser checks.

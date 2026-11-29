@@ -267,3 +267,7 @@ input[type="number"]:focus,input[type="search"]:focus,input.ip:focus { box-shado
 .component-hashes { display:flex; flex-wrap:wrap; gap:.3rem; max-height:12rem; overflow:auto; margin-block:.6rem; }
 .component-hashes code { background:var(--vh-surface-2); padding:.15rem .3rem; border-radius:3px; font-size:.75rem; }
 .vehicle-repair select { display:block; max-width:100%; margin-top:.5rem; }
+
+.appearance-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr)); gap:.55rem; margin:.8rem 0; }
+.appearance-values > div { background:var(--vh-surface-2); border:1px solid var(--vh-line-2); border-radius:5px; padding:.6rem; display:grid; gap:.3rem; }
+.appearance-values strong { font-variant-numeric:tabular-nums; }

@@ -19,7 +19,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     const assert=(cond,message)=>{if(!cond)failures.push(message);};
     const query=(s)=>document.querySelector(s);
     const tabs=[...document.querySelectorAll('.editor-sidebar [role=tab]')];
-    assert(tabs.length===10,'all editor tabs present');
+    assert(tabs.length===11,'all editor tabs present');
     assert(tabs.filter(t=>t.getAttribute('aria-selected')==='true').length===1,'one selected tab');
     assert(!!query('.editor-sidebar .save[aria-pressed=true]'),'selected save visible');
     assert(document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,'page does not overflow');
@@ -28,6 +28,13 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(phase===0){
       assert(!!query('.overview .char'),'overview rendered');
       assert([...document.querySelectorAll('.char-art img')].every(i=>i.complete&&i.naturalWidth>0),'portraits loaded');
+    }else if(profile==='appearance'){
+      assert(query('#tab-appearance')?.getAttribute('aria-selected')==='true','appearance selected');
+      assert(query('[data-clean-character="lucia"]')?.checked,'cleaning selected');
+      assert(query('.appearance-values')?.textContent.includes('769'),'stored dirt displayed');
+      assert(query('#panel')?.textContent.includes('0x1116fccb'),'outfit slot shown');
+      assert(query('#pending .review')?.textContent.includes('Experimental cleaning'),'cleaning listed in review');
+      assert(query('.section-head .risk.caution'),'experimental warning visible');
     }else if(profile.startsWith('vehicle')){
       assert(query('#tab-vehicles')?.getAttribute('aria-selected')==='true','vehicles selected');
       assert(query('[data-plate="0"]')?.value==='VICEHEX','plate draft set');
@@ -87,7 +94,7 @@ def main():
         page = root / 'ui/index.html'
         page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
         for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
-            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel'),(2,'vehicle-appearance'),(2,'vehicle-cost')):
+            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel'),(2,'vehicle-appearance'),(2,'vehicle-cost'),(2,'appearance')):
                 run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
                                       '--allow-file-access-from-files', f'--window-size={width},{height}',
                                       '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}&profile={profile}'],

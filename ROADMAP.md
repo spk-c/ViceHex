@@ -38,7 +38,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] Verify RepairCosts behavior in-game and establish model/preset and parking/ownership dependencies before enabling model swaps.
 - [ ] Confirm RGB field semantics using a controlled paint change; identify tuning values and model-specific inventory references.
 - [ ] Verify save/reload persistence and additional vehicle models on PS5; identify paint, tuning and model-specific references.
-- [ ] Character customization: validate wardrobe, hairstyle and appearance entries.
+- [x] Character appearance: saved outfit/kit inspection and experimental dirt/sweat reset (18 decoded character occurrences verified in memory).
+- [ ] Validate cleaning in-game and establish outfit switching, hairstyle, makeup and garment ownership recipes from controlled before/after saves.
 - [ ] World editor: validate spawn coordinates and gang-heat state across save/reload.
 
 ## Next: reliability
