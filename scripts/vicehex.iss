@@ -32,4 +32,5 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Icons]
 Name: "{autoprograms}\ViceHex"; Filename: "{app}\ViceHex.exe"
+Name: "{autoprograms}\ViceHex Offline"; Filename: "{app}\ViceHex.exe"; Parameters: "--offline"
 Name: "{autodesktop}\ViceHex"; Filename: "{app}\ViceHex.exe"; Tasks: desktopicon

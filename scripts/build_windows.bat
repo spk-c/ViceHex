@@ -14,3 +14,6 @@ python -m PyInstaller "%ROOT%\engine\main.py" --name ViceHex --noconsole --onedi
   --hidden-import tempfile --hidden-import argparse --hidden-import contextlib --hidden-import stat --hidden-import zipfile ^
   --hidden-import runpy --hidden-import urllib.parse --hidden-import queue ^
   --collect-all cryptography --collect-all psutil
+
+if errorlevel 1 exit /b 1
+copy /y "%ROOT%\scripts\Start ViceHex Offline.bat" "%ROOT%\build_out\dist\ViceHex\Start ViceHex Offline.bat" >nul || exit /b 1
