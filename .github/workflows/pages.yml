@@ -1,6 +1,16 @@
 name: Deploy project website
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'assets/demo.gif'
+      - 'assets/demo-overview.png'
+      - 'assets/social-preview.png'
+      - 'assets/icon.svg'
+      - 'tools/build_website.py'
+      - '.github/workflows/pages.yml'
 permissions:
   contents: read
 concurrency:

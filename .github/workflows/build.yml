@@ -46,7 +46,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt pyinstaller
@@ -64,6 +64,11 @@ jobs:
         run: bash scripts/build_macos.sh
       - name: Package release files
         run: python tools/package_artifact.py ${{ matrix.platform }}
+      - name: Verify package and smoke-test native executable
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python tools/check_release.py build_out/artifacts --version "${VERSION%%-rc.*}" --smoke
       - name: Upload directly to draft release
         shell: bash
         env:
@@ -87,6 +92,9 @@ jobs:
         run: |
           gh release view "$TAG" --json assets,isDraft > "$RUNNER_TEMP/assets.json"
           python -c "import os,json,pathlib; d=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'assets.json').read_text()); assert d['isDraft']; names={a['name'] for a in d['assets'] if a['size']>0}; packages={n for n in names if n.endswith(('.zip','.tar.gz'))}; assert len(packages)==3 and len(names)==6; assert all(any('-'+p+'-' in n for n in packages) for p in ('windows','linux','macos')); assert all(n+'.sha256' in names for n in packages)"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/vicehex-release"
+          VERSION="${TAG#v}"
+          python tools/check_release.py "$RUNNER_TEMP/vicehex-release" --version "${VERSION%%-rc.*}" --all
           if [[ "$TAG" == *-rc.* ]]; then
             gh release edit "$TAG" --draft=false --prerelease --latest=false
           else

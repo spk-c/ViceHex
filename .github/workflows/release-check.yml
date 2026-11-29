@@ -1,0 +1,38 @@
+name: Published release smoke tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/check_release.py'
+      - '.github/workflows/release-check.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Download latest public beta and verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          TAG="$(gh release view --json tagName --jq .tagName)"
+          gh release download "$TAG" --pattern "ViceHex-*-$PLATFORM-*" --dir build_out/published
+          VERSION="${TAG#v}"
+          python tools/check_release.py build_out/published --version "${VERSION%%-rc.*}" --smoke

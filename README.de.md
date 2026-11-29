@@ -1,0 +1,56 @@
+# ViceHex – GTA VI Save Editor für PS5
+
+[English README](README.md) · [Projektwebsite](https://spk-c.github.io/ViceHex/) · [Downloads](https://github.com/spk-c/ViceHex/releases/latest)
+
+![ViceHex GTA VI Spielstand-Editor](assets/banner.png)
+
+**ViceHex ist ein kostenloser Open-Source-Editor für GTA VI (GTA 6) Story-Modus-Spielstände auf der PlayStation 5.** Der Transfer nutzt die integrierte PS5-Datenübertragung und benötigt keinen Jailbreak.
+
+![Demo des ViceHex-Webpanels mit synthetischen Beispieldaten](assets/demo.gif)
+
+Die Demo verwendet fiktive Daten; keine Konsole ist verbunden.
+
+## Funktionen
+
+- Unterstützte Bank- und Bargeldbestände, Waffen und Munition bearbeiten.
+- Charakterwerte, Fähigkeiten, Gesundheit, Rüstung und Spielfortschritt bearbeiten.
+- Unterstützte Kartenbereiche und Story-Cheat-Einträge verändern.
+- Bereits entschlüsselte JSAV-Dateien lokal untersuchen und vergleichen.
+
+ViceHex ist eine öffentliche Beta. Eine vollständige Kompatibilität mit allen Spielversionen, GTA Online, dauerhaftem Godmode oder Never Wanted wird nicht behauptet.
+
+## Installation
+
+Lade unter [GitHub Releases](https://github.com/spk-c/ViceHex/releases/latest) das passende Paket herunter.
+
+| Plattform | Paket | Start |
+|---|---|---|
+| Windows x64 | ZIP | Entpacken, ViceHex.exe starten |
+| Linux x64 | TAR.GZ | Entpacken, ./ViceHex --open ausführen |
+| macOS ARM64 | ZIP | Entpacken, ViceHex.app öffnen |
+
+Prüfe die SHA-256-Prüfsumme. Die Windows- und macOS-Pakete sind nicht produktiv signiert; beachte die Betriebssystemwarnungen.
+
+## Spielstand bearbeiten
+
+1. PS5 und Computer im selben vertrauenswürdigen Heimnetz verbinden.
+2. ViceHex öffnen und mit deinem eigenen GarlicSaves-Konto anmelden.
+3. Den Anweisungen zur Kopplung und zum Download folgen.
+4. Eine unveränderte Sicherung aufbewahren.
+5. Unterstützte Werte bearbeiten und den Spielstand zurückübertragen.
+
+Das lokale Webpanel läuft standardmäßig unter `http://127.0.0.1:7283/`. Für die Ver- und Entschlüsselung sowie Transferschlüssel wird der externe Dienst [GarlicSaves](https://garlicsaves.com/) benötigt. Die Offline-Analyse bereits entschlüsselter JSAV-Dateien benötigt diesen Dienst nicht.
+
+Bei Netzwerkproblemen siehe [PS5-Transfer-Anleitung](docs/transfer-network.md).
+
+## Entwicklung
+
+Python 3.11 oder neuer wird empfohlen. Die Startskripte `scripts/run_from_source.bat` und `scripts/run_from_source.sh` richten die Abhängigkeiten ein.
+
+[Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheit](SECURITY.md)
+
+Falls ViceHex hilfreich ist, unterstütze das Projekt mit einem GitHub-Stern oder einem reproduzierbaren Fehlerbericht. Bitte keine persönlichen Spielstände oder Zugangsdaten veröffentlichen.
+
+## Lizenz
+
+[GNU GPL v3](LICENSE). Hinweise zu Drittanbieter-Code und Bildmaterial: [NOTICE](NOTICE), [Credits](CREDITS.md). ViceHex ist ein inoffizielles Fanprojekt und steht nicht in Verbindung mit Rockstar Games oder Take-Two Interactive.

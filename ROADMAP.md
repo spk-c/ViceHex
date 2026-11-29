@@ -1,0 +1,30 @@
+# ViceHex roadmap
+
+This is a public, community-driven roadmap, not a delivery guarantee. ViceHex targets GTA VI story-mode saves on PS5. We do not claim GTA Online support or permanent god mode.
+
+## Available now (public beta)
+
+- [x] Local web editor, documented PS5 transfer workflow and backup support.
+- [x] Money, weapons, ammunition, stats and supported story-progress edits.
+- [x] Offline inspection of already-decrypted JSAV files.
+- [x] Windows x64, Linux x64 and macOS ARM64 desktop releases with SHA-256 files.
+- [x] Cross-platform source tests and HTTP regression tests.
+- [x] Public project website and installation documentation.
+
+## Next: reliability
+
+- [ ] Verify a complete backup, edit, encrypt and restore cycle on an owned PS5.
+- [ ] Expand synthetic save fixtures for every supported editor section.
+- [ ] Test cancellations, connection interruptions and restore failure recovery.
+- [ ] Validate published desktop packages on native platforms and add launch regressions.
+- [ ] Review CodeQL findings and improve dependency transparency.
+- [ ] Improve error messages and troubleshooting guides.
+
+## Later: usability and compatibility
+
+- [ ] Evaluate macOS Intel builds and a signed Windows installer.
+- [ ] Improve accessibility and translation coverage.
+- [ ] Document supported game and system versions from verified community reports.
+- [ ] Expand the mapped hash database using reproducible research.
+
+Use [Issues](https://github.com/spk-c/ViceHex/issues) for reproducible bugs, and do not attach private saves, console pairing files or credentials. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

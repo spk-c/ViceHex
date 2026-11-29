@@ -8,12 +8,15 @@
   <strong>Customize your Grand Theft Auto VI story-mode save on PlayStation 5 — no jailbreak required.</strong>
 </p>
 
+<p align="center"><a href="README.de.md">Deutsch</a> · <a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a></p>
+
 <p align="center">
   <a href="https://github.com/spk-c/ViceHex/releases"><img alt="Downloads and releases" src="https://img.shields.io/github/v/release/spk-c/ViceHex?include_prereleases&label=download"></a>
   <a href="https://github.com/spk-c/ViceHex/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/spk-c/ViceHex/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
   <img alt="Windows Linux macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-555">
   <a href="https://github.com/spk-c/ViceHex/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/spk-c/ViceHex?style=flat"></a>
+  <a href="https://github.com/spk-c/ViceHex/releases"><img alt="Total release asset downloads" src="https://img.shields.io/github/downloads/spk-c/ViceHex/total?label=asset%20downloads"></a>
 </p>
 
 <p align="center">
@@ -56,7 +59,7 @@ ViceHex runs a local web panel with its own Vice City-inspired design and multip
 
 ## Download
 
-Get the current desktop preview from [GitHub Releases](https://github.com/spk-c/ViceHex/releases).
+Get the current desktop preview from [Latest Release](https://github.com/spk-c/ViceHex/releases/latest). The download badge counts all release asset downloads, including checksum files; it is not a unique-user count.
 
 | Platform | Preview package | Start |
 |---|---|---|
