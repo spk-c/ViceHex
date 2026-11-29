@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fix IPv6 loopback binding, URL formatting and strict Host/Origin validation.
+- Repair public-key regeneration when signing with a restored private key.
+- Keep curl response headers separate from response bodies; add offline regression coverage.
+- Consume bounded local POST bodies before returning 404 and reject oversized requests.
+- Reject malformed JSAV section tables before editing, synchronize detail-cache access, and add synthetic world/fog tests.
+
 - Refine the editor into a compact workspace with a unified save selector and section navigation, clearer typography, restrained colours, and mobile layouts.
 - Retain all edit and risk semantics, add vertical keyboard navigation and preserve sidebar scroll position.
 - Add a synthetic browser smoke test at four viewport sizes and refresh the demo screenshots.

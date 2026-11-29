@@ -3,7 +3,7 @@
 # Modified by ViceHex, 2026-11-29.
 """GarlicSaves client: decrypt, encrypt and transfer-key derivation, and the sign-in that gets this installation its
 worker key. Uses curl because Cloudflare blocks Python's own HTTP fingerprint."""
-import json, subprocess, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, zipfile
+import json, subprocess, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, zipfile, tempfile
 from pathlib import Path
 
 DEFAULT_SERVER = 'https://garlicsaves.com'
@@ -305,8 +305,8 @@ class Garlic:
 
     def _curl(self, args, timeout=320, key=True, data=None):
         """Run curl. Returns (HTTP status, headers, body), the headers a dict with lower-case names. curl prints each
-        response's headers (-D -; a proxy's CONNECT answer or a 100 Continue comes before the real one), then the body
-        unless -o sends it to a file, then the status (-w). Without -f an HTTP error comes back like any other answer.
+        response's headers into a separate temporary file (-D; proxy CONNECT or 100 Continue may precede the final
+        response). Standard output contains the body unless -o is used, then the status (-w). HTTP errors remain responses.
         The worker key (sent unless key is False: the sign-in's own requests) and a request body (data) go to curl on its
         standard input (-K -), never on its command line, which other users of the computer can read; -q keeps a
         ~/.curlrc out. Without a key NotSignedIn is raised before anything is sent. A curl failure raises
@@ -319,24 +319,27 @@ class Garlic:
             conf.append('header = "X-Worker-Key: %s"' % k)
         if data is not None:
             conf.append('data-raw = "%s"' % data.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n'))
-        cmd = [self.curl, '-q', '-sS', '-m', str(timeout - 10), '-D', '-', '-w', r'\n%{http_code}', '-K', '-']
-        if self.proxy:
-            cmd += ['-x', self.proxy]
-        cmd += args
-        r = subprocess.run(cmd, input=''.join(c + '\n' for c in conf).encode('utf-8'), capture_output=True, timeout=timeout,
-                           creationflags=NOWIN)
+        with tempfile.TemporaryDirectory(prefix='vicehex-http-') as tmp:
+            header_path = Path(tmp) / 'headers'
+            cmd = [self.curl, '-q', '-sS', '-m', str(timeout - 10), '-D', str(header_path), '-w', r'\n%{http_code}', '-K', '-']
+            if self.proxy:
+                cmd += ['-x', self.proxy]
+            cmd += args
+            r = subprocess.run(cmd, input=''.join(c + '\n' for c in conf).encode('utf-8'), capture_output=True, timeout=timeout,
+                               creationflags=NOWIN)
+            header_bytes = header_path.read_bytes() if r.returncode == 0 and header_path.exists() else b''
         if r.returncode != 0:
             err = r.stderr.decode('utf-8', 'replace').strip()
             raise GarlicError('network: ' + (err.replace(k, '<worker key>') if k else err)[:200])
         out, _, code = r.stdout.rpartition(b'\n')
-        headers, m = {}, self.HEAD.match(out)
+        headers, m = {}, self.HEAD.match(header_bytes)
         while m:                                # the last response's headers count
             headers = {}
             for line in m.group(0).splitlines()[1:]:
                 name, colon, value = line.partition(b':')
                 if colon:
                     headers[name.strip().lower().decode('latin-1')] = value.strip().decode('latin-1')
-            out = out[m.end():]; m = self.HEAD.match(out)
+            header_bytes = header_bytes[m.end():]; m = self.HEAD.match(header_bytes)
         return (int(code) if code.strip().isdigit() else 0), headers, out
 
     def _refusal(self, status, headers, body):

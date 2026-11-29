@@ -102,8 +102,20 @@ class SaveError(Exception):
 def _load(b):
     if b[:4] != b'JSAV':
         raise SaveError('not_jsav')
+    if len(b) < 16:
+        raise SaveError('layout_changed')
     n = sum(struct.unpack_from('<II', b, 8))
+    table_end = 16 + 20 * n
+    if not 0 < n <= 4096 or table_end > len(b):
+        raise SaveError('layout_changed')
     ents = [list(struct.unpack_from('<IIIII', b, 16 + 20 * i)) for i in range(n)]
+    last = table_end
+    seen = set()
+    for h, _, _, off, size in ents:
+        if h in seen or off < last or not size or off + size > len(b):
+            raise SaveError('layout_changed')
+        seen.add(h)
+        last = off + size
     secs = [b[e[3]:e[3] + e[4]] for e in ents]
     gaps = [b[ents[i][3] + ents[i][4]:ents[i + 1][3]] for i in range(n - 1)]
     end = ents[-1][3] + ents[-1][4]

@@ -75,6 +75,13 @@ class ApiValidationTests(unittest.TestCase):
         app.STATE.update(console={'name': 'synthetic'})
         self.check_error('/api/unknown?x=1', {}, 404, 'not_found')
 
+    def test_unknown_route_with_invalid_json(self):
+        self.check_error('/api/unknown', '{', 404, 'not_found', raw=True)
+
+    def test_oversized_body_refused_before_read(self):
+        self.check_error('/api/patch', '', 413, 'request_too_large', raw=True,
+                         headers={'Content-Length': str(16 * 1024 * 1024 + 1)})
+
     def test_unknown_route_still_checks_origin(self):
         self.check_error('/api/unknown', {}, 403, 'forbidden', headers={'Origin': 'https://invalid.example'})
 
