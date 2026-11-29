@@ -934,7 +934,7 @@
     const writable = rows.filter(r => r.editable).length;
     const d = draftOf(s.file).vehicles || {};
     return `<div class="section-head"><h2>Vehicle editor</h2>${riskTag('experimental')}
-      <p>Inspect vehicle records, edit license plates and experimentally reset observed light-state values. Model changes, tuning, fuel and other repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.</p></div>
+      <p>Inspect vehicle records, edit license plates and experimentally reset observed light-state values. Model changes, tuning, fuel and other repairs remain read-only. Keep an untouched backup. Initial PS5 success reported for both edits; save/reload persistence is unverified.</p></div>
       ${rows.length ? `<p class="note">${nf.format(rows.length)} vehicle records · ${nf.format(valid)} valid CRC32 · ${nf.format(writable)} editable plates</p>
         <div class="vehicle-grid">${rows.map(r => {
           const label = r.label || r.model || (r.modelHash ? 'Model 0x' + r.modelHash : 'Unknown vehicle');
@@ -943,7 +943,7 @@
             <p class="note" data-no-i18n>ID: ${esc(r.id || '–')} · ${esc(r.modelHash || '–')} · ${nf.format(r.bytes || 0)} B</p>
             ${r.editable ? `<label class="vehicle-plate-label">License plate<input class="vehicle-plate" data-plate="${r.row}" type="text" maxlength="8" value="${esc(current)}" autocomplete="off" spellcheck="false" aria-invalid="false" ${running() ? 'disabled' : ''}></label>
             <span class="was" data-plate-was="${r.row}">${draft && draft.newValue !== r.plate ? 'was ' + esc(r.plate) : ''}</span><p class="note">1–8 uppercase letters, digits or spaces; at least one letter.</p>` : `<div class="vehicle-plate-read"><span>License plate</span><strong data-no-i18n>${esc(r.plate || '–')}</strong></div><p class="note">Read-only plate field</p>`}
-            ${r.repairable ? `<label class="vehicle-repair"><input type="checkbox" data-repair-lights="${r.row}" ${draft?.repairLights ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental light repair <small>Reset ${nf.format(r.lightCandidates)} existing light-state values to an observed reference of 4.0. In-game effect unconfirmed.</small></span></label>` : ''}
+            ${r.repairable ? `<label class="vehicle-repair"><input type="checkbox" data-repair-lights="${r.row}" ${draft?.repairLights ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental light repair <small>Reset ${nf.format(r.lightCandidates)} existing light-state values to an observed reference of 4.0. Initial PS5 success reported; persistence unverified.</small></span></label>` : ''}
             ${r.layout ? `<details class="vehicle-inspector"><summary>Vehicle structure</summary><p class="note" data-no-i18n>${esc(r.layout)} · ${nf.format(r.partCount)} component hashes · ${r.blocks.map(b=>b.tag + ':' + b.bytes).join(' / ')}</p>
               ${r.states?.length ? `<p class="note">Stored component values, not verified health or fuel levels.</p><div class="inventory-scroll"><table class="raw"><thead><tr><th>Component</th><th>Stored value</th></tr></thead><tbody>${r.states.map(x=>`<tr><td data-no-i18n>${esc(x.name || '0x'+x.hash)}</td><td>${esc(String(Math.round(x.value*10000)/10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}</details>` : ''}
           </article>`;
