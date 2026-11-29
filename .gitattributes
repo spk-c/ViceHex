@@ -1,2 +1,21 @@
-# Auto detect text files and perform LF normalization
+# Stable cross-platform line endings
 * text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.bat text eol=crlf
+*.db binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+# Preserve third-party license formatting
+ui/fonts/*-OFL.txt whitespace=-blank-at-eol

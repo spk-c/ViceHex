@@ -1,0 +1,39 @@
+# runtime data: saves, backups and pairing files never belong in git
+data/
+build_out/
+dist/
+__pycache__/
+*.pyc
+*.spec
+.venv/
+.DS_Store
+# research notes, scratch work and save data never belong in this repo
+research*/
+dev_scratch/
+backups/
+screenshots/
+# the build marker scripts/package_release.sh writes into each package: a checkout never has one
+/build.json
+
+# local edit snapshots
+*.bak.*
+
+# Local tooling and unreviewed screenshots
+/.qwen/
+/assets/screens/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.jsav
+*.sav
+*.log
+*.dmp
+config.json
+last_console.json
+.pytest_cache/
+.ruff_cache/
+.idea/
+.vscode/
