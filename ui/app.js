@@ -440,9 +440,9 @@
   function viewConnect() {
     if (S.state.offlineOnly) return `
       <section class="title-card"><span class="chip">Offline workspace</span><h1>Import story saves</h1>
-      <p>Open up to 16 exported inner JSAV or ASAV files (256 MiB input + decoded data total). Original files are never overwritten, and no console or cloud connection is used.</p></section>
+      <p>Open up to 16 exported inner JSAV or ASAV files, or a verified ViceHex backup ZIP (256 MiB input + decoded data total). Original files are never overwritten, and no console or cloud connection is used.</p></section>
       <div class="panel stack">
-        <label id="offline-drop" for="offline-file" class="btn">Drop saves here or browse</label>
+        <label id="offline-drop" for="offline-file" class="btn">Drop saves or a ViceHex ZIP here or browse</label>
         <input id="offline-file" type="file" multiple aria-label="Select local saves">
         <p class="note">ASAV requires the verified optional codec. Outer PS5 containers are not supported. For JSON inspection, use the <a href="/offline.html">advanced file tools</a>. <a href="/offline.html#ps5-to-victory">PS5 → VIctory converter</a> (experimental).</p>
         <p id="offline-import-status" role="status" aria-live="polite"></p>
@@ -2375,8 +2375,11 @@
     try {
       for (const file of files) {
         try {
-          if (file.size < 1 || file.size > 64 * 1024 * 1024) throw new Error('Choose a file up to 64 MiB.');
-          const response = await fetch('/api/offline/import', {method:'POST',
+          const signature = new Uint8Array(await file.slice(0,4).arrayBuffer());
+          const archive = /[.]zip$/i.test(file.name) || (signature[0]===80 && signature[1]===75 && signature[2]===3 && signature[3]===4);
+          const limit = archive ? 257 : 64;
+          if (file.size < 1 || file.size > limit * 1024 * 1024) throw new Error('Choose a file up to ' + limit + ' MiB.');
+          const response = await fetch(archive ? '/api/offline/import-archive' : '/api/offline/import', {method:'POST',
             headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)}, body:file});
           const data = await response.json();
           if (!response.ok) throw new Error(data.detail || data.error || 'Import failed');
@@ -2384,7 +2387,7 @@
         } catch (e) { errors.push(file.name + ': ' + e.message); }
       }
       if (imported) { const latest = await api('/api/state'); S.manualView = null; S.tab = 'overview'; S.mainKey = ''; onState(latest); }
-      const result = 'Imported ' + imported + ' of ' + files.length + ' files.' + (errors.length ? ' ' + errors.join('; ') : '');
+      const result = 'Imported ' + imported + ' of ' + files.length + ' selected files or archives.' + (errors.length ? ' ' + errors.join('; ') : '');
       if (msg?.isConnected) msg.textContent = result;
       toast(result, errors.length ? 'error' : undefined);
     } catch (e) { toast(e.message || 'Import status unavailable.', 'error'); } finally { S.importBusy = false; }

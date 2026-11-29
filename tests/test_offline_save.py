@@ -27,6 +27,23 @@ def asav(plain):
     return b"ASAV" + struct.pack("<III", 1, 1, 3) + bytes(0x160) + plain
 
 
+def backup_zip(files, mutate=None, extra=None, compression=zipfile.ZIP_STORED):
+    rows = [{"file": "%02d.jsav" % (i+1), "originalName": "save%d.jsav" % i,
+             "format": "JSAV", "sha256": offline.sha(raw), "originalSha256": offline.sha(raw)}
+            for i, raw in enumerate(files)]
+    manifest = {"originals": True, "files": rows}
+    if mutate:
+        mutate(manifest)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", compression=compression) as z:
+        for i, raw in enumerate(files):
+            z.writestr("%02d.jsav" % (i+1), raw)
+        z.writestr("manifest.json", json.dumps(manifest))
+        if extra:
+            z.writestr(extra, b"unexpected")
+    return out.getvalue()
+
+
 class FakeCodec:
     def decrypt_save(self, raw, log):
         return raw[0x170:], None, {"ok": True, "index_bad": False}
@@ -179,6 +196,24 @@ class OfflineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             offline.compare_files(original, b"not a save")
 
+    def test_archive_parser_refuses_untrusted_members(self):
+        raw = fixture()
+        second, _ = offline.edit(raw, {"ammo":[ammo_edit()]})
+        self.assertEqual(offline.archive_entries(backup_zip([raw, second])),
+                         [(raw, "save0.jsav"), (second, "save1.jsav")])
+        bad = [
+            backup_zip([raw], mutate=lambda m: m["files"][0].update(sha256="0"*64, originalSha256="0"*64)),
+            backup_zip([raw], mutate=lambda m: m["files"][0].update(file="../01.jsav")),
+            backup_zip([raw], mutate=lambda m: m["files"][0].update(originalSha256="0"*64)),
+            backup_zip([raw], extra="../escape"),
+            backup_zip([raw], compression=zipfile.ZIP_DEFLATED),
+            backup_zip([raw, raw]),
+            backup_zip([raw], mutate=lambda m: m.update(files=[])),
+        ]
+        for data in bad:
+            with self.subTest(length=len(data)), self.assertRaises(ValueError):
+                offline.archive_entries(data)
+
     def test_codec_pin(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "not_codec.py"
@@ -327,6 +362,36 @@ class OfflineHttpTests(unittest.TestCase):
             post("/api/offline/remove", {"file":first})
             self.assertEqual(self.request("/api/offline/export?file=" + first)[0], 404)
             self.assertEqual(len(json.loads(self.request("/api/state")[1])["slots"]), 1)
+
+    def test_archive_import_is_atomic_and_roundtrips(self):
+        with patch.object(app, "OFFLINE_ONLY", True), patch.dict(app.STATE, {"session": None, "slots": [], "entryId": None}), patch.dict(app.OFFLINE_FILES, {}, clear=True), patch.dict(app.CACHE, {}, clear=True), patch.dict(app.JOB, {"status": "idle"}), patch.object(app.money, "scan", return_value={"items": [], "ledger": None}):
+            a = fixture()
+            b, _ = offline.edit(a, {"ammo":[ammo_edit()]})
+            url = "/api/offline/import-archive"
+            invalid_jsav = b"JSAV" + bytes(12)
+            self.assertEqual(self.request(url, backup_zip([a, invalid_jsav]))[0], 400)
+            self.assertEqual(len(app.STATE["slots"]), 0)
+            self.assertEqual(self.request(url, backup_zip([a, b]), {"Origin":"https://evil.example"})[0], 403)
+            code, result = self.request(url, backup_zip([a,b]))
+            self.assertEqual(code, 200, result)
+            slots = json.loads(result)["slots"]
+            self.assertEqual(len(slots), 2)
+            self.assertEqual(self.request(url, backup_zip([a,b]))[0], 400)
+            self.assertEqual(len(app.STATE["slots"]), 2)
+            code, archive = self.request("/api/offline/archive")
+            self.assertEqual(code, 200)
+            for slot in slots:
+                self.assertEqual(self.request("/api/offline/remove", json.dumps({"file":slot["file"]}).encode())[0], 200)
+            code, result = self.request(url, archive)
+            self.assertEqual(code, 200, result)
+            for slot, raw in zip(json.loads(result)["slots"], (a,b)):
+                self.assertFalse(slot["modified"])
+                self.assertEqual(slot["originalSha256"], offline.sha(raw))
+                self.assertEqual(self.request("/api/offline/export?file="+slot["file"])[1], raw)
+            with patch.object(app, "OFFLINE_MAX_FILES", 2):
+                c, _ = offline.edit(a, {"ammo":[dict(ammo_edit(), newValue=42)]})
+                self.assertEqual(self.request(url, backup_zip([c]))[0], 400)
+            self.assertEqual(len(app.STATE["slots"]), 2)
 
     def test_compare_and_probe_api(self):
         original = fixture()
