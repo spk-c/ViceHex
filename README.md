@@ -46,12 +46,13 @@ If ViceHex is useful to you, consider starring the repository to follow its deve
 | Feature | What you can edit |
 |---|---|
 | Money | BuckMe bank balance and money boxes; experimental existing bed stash and existing empty checking account support |
-| Weapons and ammo | Character inventories, guns, grenades and ammunition |
+| Weapons and ammo | Character inventories, guns, grenades and ammunition; experimental missing-ammo additions in current source |
 | Health and armour | Health, armour and character attributes |
 | Skills and stats | Strength, cardio, focus, growth capacities and save statistics |
 | Story cheats | Unlock entries for the 61 mapped story-mode cheats |
 | Map discovery | Reveal supported fog-of-war regions |
 | Completion | Stunts, activities, challenges, collectibles, vehicles and more |
+| Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only in current source) |
 | Save data | Inspect decrypted sections and edit supported values |
 | Local research | Compare JSAV files, explore unknown hashes and inspect binary data |
 

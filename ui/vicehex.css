@@ -230,3 +230,13 @@ input[type="number"]:focus,input[type="search"]:focus,input.ip:focus { box-shado
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+/* Read-only inventory inspector: collapse long lists, keep narrow screens usable. */
+.inventory-character { border: 1px solid var(--vh-line-2); border-radius: 7px; padding: 1rem; margin-block: .8rem; min-width: 0; }
+.inventory-character > h3 { margin-bottom: .5rem; }
+.inventory-category { border-top: 1px solid var(--vh-line-1); padding: .65rem .15rem; }
+.inventory-category summary { cursor: pointer; font-weight: 600; padding: .25rem; }
+.inventory-category summary .note { float: inline-end; font-weight: 400; }
+.inventory-scroll { overflow-x: auto; margin-block: .5rem; }
+.inventory-scroll table { min-width: 23rem; }
+.inventory-scroll td { overflow-wrap: anywhere; }

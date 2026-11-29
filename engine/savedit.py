@@ -276,23 +276,37 @@ def ammo(sec_txt):
                 t = AMMO_ITEMS[item & M32]
                 out.append({'inv': n, 'idx': r, 'type': t, 'label': AMMO_LABELS[t], 'value': v['qty'][r],
                             'full': AMMO_FULL.get(t), 'max': AMMO_FULL.get(t) or AMMO_MAX})
+    import ammo_add
+    out.extend(ammo_add.options(sec_txt))
     return out
 
 
 def _apply_ammo(txt, changes):
     current = {(a['inv'], a['idx']): a for a in ammo(txt)}
     log = []
+    seen = set()
     for ch in changes:
-        a = current.get((int(ch['inv']), int(ch['idx'])))
+        if not isinstance(ch, dict) or type(ch.get('inv')) is not int or type(ch.get('idx')) is not int:
+            raise SaveError('bad_request')
+        key = (ch['inv'], ch['idx'])
+        if key in seen:
+            raise SaveError('bad_request')
+        seen.add(key)
+        a = current.get(key)
         if not a or a['value'] != ch['value']:
             raise SaveError('stale_item')
         nv = ch['newValue']
         if isinstance(nv, bool) or not isinstance(nv, (int, float)) or (isinstance(nv, float) and not nv.is_integer()):
             raise SaveError('bad_value')
         nv = int(nv)
-        if not 1 <= nv <= a['max']:
+        if not (0 if a.get('missing') else 1) <= nv <= a['max']:
             raise SaveError('out_of_range')
         if nv == a['value']:
+            continue
+        if a.get('missing'):
+            import ammo_add
+            txt, entry = ammo_add.add(txt, a['inv'], a['idx'], nv)
+            log.append(entry)
             continue
         txt = money._set(txt, money._qty_span(txt, a['inv']), a['idx'], a['value'], nv)
         log.append({'what': 'ammo', 'inv': a['inv'], 'type': a['type'], 'label': a['label'], 'from': a['value'], 'to': nv})

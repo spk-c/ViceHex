@@ -971,10 +971,20 @@ def slot_guns(slot):
     return cached(('guns', slot['file'], slot['dir']), build)
 
 
+def slot_inventory(slot):
+    def build():
+        import inventory_report
+        try:
+            return inventory_report.read(savedit.section(slot_bytes(slot), money.SEC_INV))
+        except (money.SaveError, savedit.SaveError, ValueError, KeyError, TypeError, IndexError):
+            return None
+    return cached(('inventory-report', slot['file']), build)
+
+
 def slot_detail(slot):
     guns, err = slot_guns(slot)
     return {'file': slot['file'], 'featured': slot_featured(slot), 'ammo': slot.get('ammo') or [], 'weapons': slot_weapons(slot),
-            'guns': guns, 'errors': {'guns': err} if err else {}, 'applied': slot.get('applied'), 'modified': slot['modified']}
+            'guns': guns, 'inventory': slot_inventory(slot), 'errors': {'guns': err} if err else {}, 'applied': slot.get('applied'), 'modified': slot['modified']}
 
 
 def slot_stats(slot):
