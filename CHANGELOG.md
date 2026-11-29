@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add experimental missing ammunition for pistol, revolver, SMG and shotgun when the other protagonist has a corroborated registered ammo row and the receiving protagonist owns a matching weapon.
+- Keep missing ammo separate from refill-all and cross-save copy; verify every original inventory row and registration after insertion.
+- Add a read-only inventory inspector for consumables, tools, wardrobe and vehicles; rename Ammo tab to Inventory.
+- Add nine synthetic inventory tests and four additional responsive browser checks.
+
 - Add experimental existing bed-stash editing and filling already-existing empty checking boxes with corroborated money mirrors.
 - Refuse ambiguous, unregistered or incompatible layouts, combined experimental money edits and automatic copying of these edits between saves.
 - Add 14 synthetic money regression tests and eight additional browser checks.

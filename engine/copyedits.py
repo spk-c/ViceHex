@@ -72,7 +72,7 @@ def _ammo(src, dst, changes, skipped):
     out = []
     for ch in changes or []:
         a = next((x for x in s_rows if x['inv'] == ch.get('inv') and x['idx'] == ch.get('idx')), None)
-        d = a and next((x for x in d_rows if x['inv'] == a['inv'] and x['type'] == a['type']), None)
+        d = a and not a.get('missing') and next((x for x in d_rows if not x.get('missing') and x['inv'] == a['inv'] and x['type'] == a['type']), None)
         if not d:
             skipped.append({'part': 'ammo', 'label': _label(ch, 'Ammo'), 'why': 'not_carried'})
             continue

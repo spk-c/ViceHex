@@ -24,7 +24,7 @@
     pair: ['texture-sunset-palms-1600.webp', '50% 50%'], download: ['extra-vice-city-sign-1600.webp', '40% 70%'],
     edit: ['texture-night-city-1600.webp', '50% 62%'], send: ['place-port-gellhorn-1600.webp', '30% 40%']};
   // the Edit step's sections, as round buttons: [tab, name, icon]; Overview shows Lucia, Jason and the bank
-  const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Ammo', 'ammo'], ['stats', 'Stats', 'stats'],
+  const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Inventory', 'ammo'], ['stats', 'Stats', 'stats'],
     ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy']];
   // weapon and vehicle pictures (art/pictures.js, from the art manifests; credited in the Image credits view and art/CREDITS.md)
   const ART = window.SG_ART || {weapons: {}, vehicles: {}, credits: {weapons: [], vehicles: []}};
@@ -846,7 +846,8 @@
 
   // ---- ammo
   function panelAmmo(s, d) {
-    const by = inv => d.ammo.filter(a => a.inv === inv);
+    const by = inv => d.ammo.filter(a => a.inv === inv && !a.missing);
+    const missing = (d.ammo || []).filter(a => a.missing);
     const block = (inv, who) => {
       const rows = by(inv);
       if (!rows.length) return '';
@@ -864,9 +865,30 @@
         }).join('')}</div></div>`;
     };
     return `<div class="section-head"><h2>Ammo</h2>${riskTag('tested')}
-        <p>Only ammo a character is carrying is listed. To add a new type, pick some up in the game first. Tested on a PS5: the game keeps up to a full load and cuts larger amounts back to it.</p></div>
-      ${d.ammo.length ? block(0, 'Lucia') + block(1, 'Jason') : empty('Neither character is carrying ammo in this save.', 'ammo')}
-      ${gunsSection(s, d)}`;
+        <p>Refill ammunition already carried. Tested on a PS5: the game keeps up to a full load and cuts larger amounts back to it.</p></div>
+      ${d.ammo.some(a => !a.missing) ? block(0, 'Lucia') + block(1, 'Jason') : empty('Neither character is carrying ammo in this save.', 'ammo')}
+      ${missing.length ? `<div class="group"><div class="section-head"><h2>Add missing ammo</h2>${riskTag('experimental')}<p>Only offered when the other character has a matching registered ammo row, the receiving character owns a matching weapon and both inventories pass validation. Leave at zero to skip. Not tested on PS5.</p></div><div class="fields">${missing.map(a => {
+        const who = a.inv === 0 ? 'Lucia' : 'Jason';
+        return `<div class="field"><div class="name">${esc(a.label)}, ${who}<span class="help">Missing ammo type. Existing inventory rows are preserved.</span></div><div class="inputs">${cell({kind: 'ammo', key: `${a.inv}:${a.idx}`, label: 'Rounds to add', value: 0, display: '0', unit: 'count', type: 'int', min: 0, max: a.max,
+          attrs: `data-inv="${a.inv}" data-idx="${a.idx}" data-label="${esc(a.label + ', ' + who)}"`,
+          extra: `<button class="btn small quiet" data-act="fill" data-to="${a.max}">Full</button>`})}</div></div>`;
+      }).join('')}</div></div>` : ''}
+      ${gunsSection(s, d)}
+      ${inventoryReport(d.inventory)}`;
+  }
+
+  // Only actual registered rows; an item name is not evidence that it can
+  // be safely added or edited. Keep this inspector separate from edit drafts.
+  function inventoryReport(report) {
+    const labels = {consumables: 'Consumables', tools: 'Tools', wardrobe: 'Wardrobe', vehicles: 'Vehicles'};
+    return `<div class="group inventory-report"><div class="section-head"><h2>Inventory contents</h2><p>Read-only registered entries. Quantities are stored values, not verified usable capacity. Clothing, tools, consumables and vehicles cannot be added here yet.</p></div>
+      ${!report ? '<div class="callout">Inventory layout could not be validated.</div>' : report.characters.map(c => `<div class="inventory-character"><h3>${person(c.key, c.name)}</h3>
+        ${c.problem ? `<p class="note">${esc(ERR['save_' + c.problem] || ERR.save_layout_changed)}</p>` : `<p class="note">${nf.format(c.itemsFree)} free inventory entries after the safety reserve.</p>
+          ${Object.entries(labels).map(([k, label]) => {
+            const rows = c.categories[k] || [];
+            return `<details class="inventory-category"><summary>${esc(label)} <span class="note">${nf.format(rows.length)}</span></summary>
+              ${rows.length ? `<div class="inventory-scroll"><table class="raw"><thead><tr><th>Item</th><th>Quantity</th><th>Slot</th></tr></thead><tbody>${rows.map(r => `<tr><td class="key">${esc(r.label)}<small data-no-i18n>${esc(r.model || r.name || '')} · 0x${esc(r.id)}</small></td><td>${esc(String(r.quantity))}</td><td><code>0x${esc(r.slot)}</code></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">No registered items in this category.</p>'}</details>`;
+          }).join('')}`}</div>`).join('')}</div>`;
   }
 
   // ---- guns: add the guns a character doesn't have yet, built as the game builds a gun you buy (guns.py)

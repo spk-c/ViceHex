@@ -28,6 +28,16 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(phase===0){
       assert(!!query('.overview .char'),'overview rendered');
       assert([...document.querySelectorAll('.char-art img')].every(i=>i.complete&&i.naturalWidth>0),'portraits loaded');
+    }else if(profile==='missing-ammo'){
+      assert(query('#tab-ammo')?.getAttribute('aria-selected')==='true','ammo selected');
+      assert(query('input[data-edit="ammo"][data-idx="-194"]')?.value==='40','missing ammo draft set');
+      assert(document.documentElement.dataset.refillIsolated==='true','refill all excludes missing ammo');
+      const report=query('.inventory-report');
+      assert(report?.querySelectorAll('details').length===4,'inventory categories visible');
+      assert(report?.textContent.includes('Demo water'),'registered inventory row shown');
+      assert(!report?.querySelector('input'),'inventory inspector read-only');
+      assert(query('#pending')&&!query('#pending').hidden,'pending review bar shown');
+      assert([...document.querySelectorAll('.section-head')].some(h=>h.textContent.includes('Add missing ammo')&&h.querySelector('.risk.caution')),'experimental warning visible');
     }else{
       assert(query('#tab-money')?.getAttribute('aria-selected')==='true','money selected');
       assert(query('input[data-edit=money]')?.value===demoValue,'draft value retained');
@@ -62,7 +72,7 @@ def main():
         page = root / 'ui/index.html'
         page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
         for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
-            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank')):
+            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo')):
                 run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
                                       '--allow-file-access-from-files', f'--window-size={width},{height}',
                                       '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}&profile={profile}'],
