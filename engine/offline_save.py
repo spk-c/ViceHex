@@ -14,7 +14,7 @@ import savedit
 MAX_SIZE = 64 * 1024 * 1024
 CODEC_SHA256 = "c3d68ab1112b276d2bb91ceab80ad757e29e5216860b111b9e23ed3574605be4"
 CODEC_ENV = "VICEHEX_ASAV_CODEC"
-EDIT_KEYS = {"money", "ammo", "stats", "guns", "completion", "world", "raw"}
+EDIT_KEYS = {"money", "ammo", "stats", "guns", "completion", "world", "raw", "vehicles"}
 
 
 def sha(data):
@@ -41,6 +41,39 @@ def kind(data):
     if data.lstrip().startswith(b"{"):
         return "JSON"
     raise ValueError("Unsupported file. Import inner ASAV, JSAV or decoded story JSON; not an outer PS5 container.")
+
+
+def probe(data):
+    """Read-only classification; never decrypt or extract an outer container."""
+    import io
+    import zipfile
+    if not 0 < len(data) <= MAX_SIZE:
+        raise ValueError("Invalid file size (64 MiB limit)")
+    result = {"bytes": len(data), "sha256": sha(data), "editable": False}
+    if data.startswith(b"JSAV"):
+        validate_plain(data)
+        result.update(format="JSAV", editable=True)
+    elif data.startswith(b"ASAV"):
+        kind(data)
+        result.update(format="ASAV", needsCodec=True)
+    elif data.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = archive.infolist()
+            if len(members) > 4096:
+                raise ValueError("ZIP contains too many entries")
+            result.update(format="ZIP", members=len(members),
+                          uncompressedBytes=sum(x.file_size for x in members),
+                          encryptedMembers=sum(bool(x.flag_bits & 1) for x in members))
+    elif data.lstrip().startswith(b"{"):
+        if not isinstance(json.loads(data), dict):
+            raise ValueError("Expected JSON object")
+        result.update(format="JSON")
+    elif data.startswith(bytes.fromhex("0200000000000000")) and len(data) % (1024 * 1024) == 0:
+        result.update(format="opaque-v2-candidate",
+                      note="Matches observed outer save-image prefix and size alignment; not a verified format identification.")
+    else:
+        result.update(format="unknown")
+    return result
 
 
 def codec(path=None):
@@ -130,6 +163,26 @@ def edit(data, edits, codec_path=None, output_format=None, provider=None):
                  "changed": changed != plain, "verified": True, "edits": log}
 
 
+def compare_files(before, after, codec_path=None, section=None, provider=None):
+    """Compare two inner saves, with globally bounded samples and explicit Law status."""
+    if section is not None and (not isinstance(section, str) or len(section) != 8 or any(c not in "0123456789abcdefABCDEF" for c in section)):
+        raise ValueError("Section must be an eight-digit hex hash")
+    if kind(before) == "ASAV" or kind(after) == "ASAV":
+        provider = provider or codec(codec_path)
+    a = decode(before, codec_path, provider)
+    b = decode(after, codec_path, provider)
+    result = local_analysis.compare_bytes(a, b, limit=100, total_limit=500,
+                                           section=int(section,16) if section else None)
+    sa, sb = local_analysis.load(a), local_analysis.load(b)
+    law = 0x138c815f
+    result["scriptLaw"] = {"beforePresent": law in sa, "afterPresent": law in sb,
+                           "identical": sa[law][1] == sb[law][1] if law in sa and law in sb else None}
+    result["inputFormats"] = [kind(before), kind(after)]
+    result["inputSha256"] = [sha(before), sha(after)]
+    result["note"] = "Read-only positional comparison. Array reordering can cause apparent changes. No runtime cheat effect is inferred."
+    return result
+
+
 def write_verified(destination, out, report):
     """Stage and verify the whole file, then publish without replacing any existing path."""
     destination = Path(destination)
@@ -182,6 +235,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codec", help="Path to the separately supplied, pinned ASAV codec")
     sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("probe", help="Read-only file classification and SHA-256")
+    s.add_argument("source")
+    s = sub.add_parser("compare", help="Compare two inner JSAV/ASAV saves without modifying them")
+    s.add_argument("before")
+    s.add_argument("after")
+    s.add_argument("--section", help="Optional eight-digit section hash")
     s = sub.add_parser("inspect")
     s.add_argument("source")
     s = sub.add_parser("edit-copy")
@@ -197,7 +256,11 @@ def main():
     s.add_argument("template", help="Matching original ASAV")
     s.add_argument("destination")
     a = parser.parse_args()
-    if a.command == "inspect":
+    if a.command == "probe":
+        result = probe(read_file(a.source))
+    elif a.command == "compare":
+        result = compare_files(read_file(a.before), read_file(a.after), a.codec, a.section)
+    elif a.command == "inspect":
         result = inspect(read_file(a.source), a.codec)
     elif a.command == "extract":
         data = read_file(a.source)

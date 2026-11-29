@@ -1,4 +1,13 @@
 {
+"Vehicle editor": "Fahrzeugeditor",
+"Inspect saved vehicle records and edit license plates in supported records. Model changes, tuning, fuel and repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.": "Gespeicherte Fahrzeuge ansehen und Kennzeichen in unterstützten Datensätzen bearbeiten. Modellwechsel, Tuning, Tank und Reparaturen bleiben schreibgeschützt. Unveränderte Sicherung behalten; noch nicht auf PS5 getestet.",
+"CRC valid": "CRC gültig",
+"Unsupported / invalid CRC": "Nicht unterstützt / CRC ungültig",
+"License plate": "Kennzeichen",
+"1–8 uppercase letters, digits or spaces; at least one letter.": "1–8 Großbuchstaben, Ziffern oder Leerzeichen; mindestens ein Buchstabe.",
+"Read-only record format": "Schreibgeschütztes Datensatzformat",
+"No supported vehicle records in this save.": "Keine unterstützten Fahrzeugdatensätze in diesem Spielstand.",
+"The vehicle record layout could not be validated. No vehicle changes were made.": "Fahrzeugstruktur konnte nicht validiert werden. Keine Fahrzeugänderungen vorgenommen.",
 "Inventory": "Inventar",
 "Inventory contents": "Inventarinhalt",
 "Consumables": "Verbrauchsgüter",

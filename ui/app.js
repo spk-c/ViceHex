@@ -25,7 +25,7 @@
     edit: ['texture-night-city-1600.webp', '50% 62%'], send: ['place-port-gellhorn-1600.webp', '30% 40%']};
   // the Edit step's sections, as round buttons: [tab, name, icon]; Overview shows Lucia, Jason and the bank
   const SECTIONS = [['overview', 'Overview', 'gauge'], ['money', 'Money', 'cash'], ['ammo', 'Inventory', 'ammo'], ['stats', 'Stats', 'stats'],
-    ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy']];
+    ['vehicles', 'Vehicles', 'data'], ['completion', 'Completion', 'checklist'], ['world', 'World', 'world'], ['all', 'All stats', 'search'], ['data', 'Save data', 'data'], ['trophies', 'Trophies', 'trophy']];
   // weapon and vehicle pictures (art/pictures.js, from the art manifests; credited in the Image credits view and art/CREDITS.md)
   const ART = window.SG_ART || {weapons: {}, vehicles: {}, credits: {weapons: [], vehicles: []}};
   const WEAPON_BY_NAME = Object.fromEntries(Object.values(ART.weapons).map(w => [w[0].toLowerCase(), w]));
@@ -100,6 +100,7 @@
     save_item_limit: 'There isn’t room in the inventory for these guns, because ViceHex always leaves 300 slots free.',
     save_not_offered: 'That gun can’t be added to this character. Reload the page and try again.',
     save_cheats_layout: 'This save’s cheat lists don’t look the way ViceHex expects, so they are left alone.',
+    save_vehicle_layout: 'The vehicle record layout could not be validated. No vehicle changes were made.',
     save_read_only: 'That part of the save is read-only.',
     save_empty_account_profile: 'Fill the existing empty bank account on its own. This experimental edit does not create bank upgrades.',
     save_stash_profile: 'Edit the existing bed stash on its own. Other money edits are disabled for this experimental profile.',
@@ -227,9 +228,13 @@
     const jobKey = job.id + ':' + job.status;
     const sig = slotsSig(st);
     if (sig !== S.sig) {                         // new download: forget per-save data
-      S.sig = sig; S.detail = {}; S.stats = {}; S.comp = {}; S.world = {}; S.sd = {}; S.stuntSel = {}; S.stuntKeys = {}; S.drafts = {};
       const slots = sortedSlots(st);
-      S.slot = slots.length ? slots[0].file : null;
+      const old = S.state;
+      const sameWorkspace = st.offlineOnly && old?.offlineOnly && old.entryId === st.entryId;
+      const drafts = sameWorkspace ? S.drafts : {};
+      S.sig = sig; S.detail = {}; S.stats = {}; S.comp = {}; S.world = {}; S.sd = {}; S.stuntSel = {}; S.stuntKeys = {};
+      S.drafts = Object.fromEntries(slots.filter(x => drafts[x.file]).map(x => [x.file, drafts[x.file]]));
+      if (!sameWorkspace || !slots.some(x => x.file === S.slot)) S.slot = slots.length ? slots[0].file : null;
     }
     S.state = st;
     if (prevJob && prevJob !== jobKey && job.status === 'done') jobDone(job);
@@ -270,7 +275,10 @@
                  patch: 'Edits saved. Send the save back when you’re done.',
                  restore: 'Originals are back in place. Send them to the PS5 to undo your edits.', upload: 'Save sent to the PS5.'}[job.kind];
     if (S.state?.offlineOnly && job.kind === 'patch') passed('Edits verified', 'Ready to download the local copy');
-    else if (S.state?.offlineOnly && job.kind === 'restore') toast('Original restored locally.');
+    else if (S.state?.offlineOnly && job.kind === 'restore') {
+      if (job.slotFile) delete S.drafts[job.slotFile]; else S.drafts = {};
+      toast('Original restored locally.');
+    }
     else if (job.kind === 'patch') passed('Edits saved', 'Ready to send back to your PS5');
     else if (job.kind === 'upload') passed('Save delivered', 'Load it in GTA VI to check your changes');
     else if (msg) toast(msg);
@@ -282,7 +290,7 @@
     try {
       const st = await api('/api/state');
       S.failures = 0; S.offline = false;
-      onState(st);
+      if (!S.importBusy) onState(st);
     } catch {
       if (++S.failures >= 3) { S.offline = true; renderStatus(); }
     } finally {
@@ -382,7 +390,7 @@
     const key = [view, view === 'credits' ? flowView(st) : '', st.console?.host, st.paired, st.hasSession, S.sig, st.readyToUpload,
       view === 'edit' ? [S.slot, S.tab, S.detail[S.slot] ? 1 : 0, S.stats[S.slot] ? 1 : 0, s?.modified, JSON.stringify(s?.applied || null)].join(',') : '',
       view === 'connect' ? [S.searching, JSON.stringify(S.consoles)].join(',') : '',
-      view === 'send' ? [job.kind === 'upload' && job.stage === 'uploaded', (st.slots || []).map(x => x.modified).join(''),
+      view === 'send' ? [job.status, job.kind === 'upload' && job.stage === 'uploaded', (st.slots || []).map(x => x.modified + ':' + (x.outputSha256 || '')).join(','),
         (st.users || []).map(u => u.id).join(' '), S.sendTo || ''].join(',') : '',
       ['signin', 'pair', 'download'].includes(view) ? signinKey(st) : ''].join('|');
     if (key === S.mainKey) return;
@@ -431,14 +439,14 @@
 
   function viewConnect() {
     if (S.state.offlineOnly) return `
-      <section class="title-card"><span class="chip">Offline workspace</span><h1>Import a story save</h1>
-      <p>Open an exported inner JSAV or ASAV file. Original files are never overwritten, and no console or cloud connection is used.</p></section>
+      <section class="title-card"><span class="chip">Offline workspace</span><h1>Import story saves</h1>
+      <p>Open up to 16 exported inner JSAV or ASAV files (256 MiB input + decoded data total). Original files are never overwritten, and no console or cloud connection is used.</p></section>
       <div class="panel stack">
-        <label id="offline-drop" for="offline-file" class="btn">Drop a save here or browse</label>
-        <input id="offline-file" type="file" aria-label="Select a local save">
+        <label id="offline-drop" for="offline-file" class="btn">Drop saves here or browse</label>
+        <input id="offline-file" type="file" multiple aria-label="Select local saves">
         <p class="note">ASAV requires the verified optional codec. Outer PS5 containers are not supported. For JSON inspection, use the <a href="/offline.html">advanced file tools</a>.</p>
         <p id="offline-import-status" role="status" aria-live="polite"></p>
-        ${S.state.hasSession ? '<button class="btn" data-act="go" data-view="edit">Return to current save</button>' : ''}
+        ${S.state.hasSession ? '<button class="btn" data-act="go" data-view="edit">Return to workspace</button>' : ''}
       </div>`;
     const list = S.consoles, found = !!list?.length;
     return `
@@ -586,6 +594,7 @@
   }
 
   function sortedSlots(st) {
+    if (st.offlineOnly) return [...(st.slots || [])];
     return [...(st.slots || [])].sort((a, b) => (b.file === 'sdimg_sce_sdmemory') - (a.file === 'sdimg_sce_sdmemory') || b.file.localeCompare(a.file));
   }
 
@@ -632,6 +641,7 @@
     if (d.failed) return failed(d.failed);
     if (S.tab === 'all' && S.stats[s.file]?.failed) return failed(S.stats[s.file].failed);
     if (S.tab === 'ammo') return panelAmmo(s, d);
+    if (S.tab === 'vehicles') return panelVehicles(s, d.vehicles);
     if (S.tab === 'stats') return panelStats(s, d);
     if (S.tab === 'data') return S.sd[s.file]?.failed ? failed(S.sd[s.file].failed) : S.sd[s.file] ? panelData(s) : loading('Reading this save…');
     if (S.tab === 'world') return S.world[s.file]?.failed ? failed(S.world[s.file].failed) : S.world[s.file] ? panelWorld(s) : loading('Reading this save…');
@@ -710,7 +720,7 @@
   // ---- drafts: what the user wants each save to look like, always relative to the original save
   function seedDraft(s) {
     if (S.drafts[s.file]) return;
-    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, stacksOn: {}, repairOn: {}};
+    const d = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, stacksOn: {}, repairOn: {}};
     const a = s.applied || {};
     if (a.world) d.world = JSON.parse(JSON.stringify(a.world));
     if (a.completion) d.completion = JSON.parse(JSON.stringify(a.completion));
@@ -721,19 +731,20 @@
       if (c.stacks) d.stacksOn[`${c.inv}:${c.idx}`] = true;       // saved with the bank's extra stacks: the box stays ticked
       if (c.repair) d.repairOn[`${c.inv}:${c.idx}`] = true;       // saved with the BuckMe limit fix (issue #19)
     }
+    for (const c of a.vehicles || []) d.vehicles[c.row] = c;
     for (const c of a.ammo || []) d.ammo[`${c.inv}:${c.idx}`] = c;
     for (const c of a.stats || []) d.stats[`${c.group}:${c.row}`] = c;
     S.drafts[s.file] = d;
   }
 
   const rawKey = (sec, path) => sec + ':' + JSON.stringify(path);
-  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, stacksOn: {}, repairOn: {}});
+  const draftOf = file => S.drafts[file] || (S.drafts[file] = {money: {}, ammo: {}, stats: {}, world: {}, raw: {}, completion: {}, guns: {}, vehicles: {}, stacksOn: {}, repairOn: {}});
   // the bank's experimental extra stacks, ticked for this bank field ("inv:idx"); its changes then carry stacks: true
   const stacksOn = (file, key) => !!draftOf(file).stacksOn?.[key];
   // the BuckMe limit fix for this bank field: its change carries repair: true, and stays a change at the same amount
   const repairOn = (file, key) => !!draftOf(file).repairOn?.[key];
   const draftList = d => ({money: Object.values(d.money), ammo: Object.values(d.ammo), stats: Object.values(d.stats), world: {...(d.world || {})},
-                           raw: Object.values(d.raw || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {}))});
+                           raw: Object.values(d.raw || {}), vehicles: Object.values(d.vehicles || {}), completion: JSON.parse(JSON.stringify(d.completion || {})), guns: JSON.parse(JSON.stringify(d.guns || {}))});
   // the Completion parts the 100% checklist counts, one change each
   const COMP_PARTS = ['compendium', 'discovery', 'challenges', 'gyms', 'activities', 'robberies', 'fencing', 'activities2', 'hoops', 'vehicles', 'collectibles'];
   const partCount = c => COMP_PARTS.filter(k => c && c[k]).length;
@@ -757,12 +768,12 @@
   // guns to add: {lucia: [weapon ids], jason: [...]}, each gun one change
   const gunCount = g => Object.values(g || {}).reduce((n, v) => n + (v || []).length, 0);
   const editCount = (d, file) => Object.keys(d.money).length + Object.keys(d.ammo).length + Object.keys(d.stats).length + worldCount(d.world)
-                         + Object.keys(d.raw || {}).length + compCount(d.completion, file) + gunCount(d.guns);
+                         + Object.keys(d.raw || {}).length + Object.keys(d.vehicles || {}).length + compCount(d.completion, file) + gunCount(d.guns);
   const stable = v => v && typeof v === 'object' && !Array.isArray(v) ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',')}}` : JSON.stringify(v);
   const worldKey = w => stable(w || {});
   const gunsKey = g => stable(Object.fromEntries(Object.entries(g || {}).filter(([, v]) => (v || []).length).map(([k, v]) => [k, [...v].sort()])));
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns);
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue]).sort());
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -913,6 +924,46 @@
             return `<details class="inventory-category"><summary>${esc(label)} <span class="note">${nf.format(rows.length)}</span></summary>
               ${rows.length ? `<div class="inventory-scroll"><table class="raw"><thead><tr><th>Item</th><th>Quantity</th><th>Slot</th></tr></thead><tbody>${rows.map(r => `<tr><td class="key">${esc(r.label)}<small data-no-i18n>${esc(r.model || r.name || '')} · 0x${esc(r.id)}</small></td><td>${esc(String(r.quantity))}</td><td><code>0x${esc(r.slot)}</code></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">No registered items in this category.</p>'}</details>`;
           }).join('')}`}</div>`).join('')}</div>`;
+  }
+
+  // A dedicated vehicle editor. Only validated plate fields are writable;
+  // the source record ID and CRC are required for every edit.
+  function panelVehicles(s, report) {
+    const rows = report?.records || [];
+    const valid = rows.filter(r => r.crcValid).length;
+    const writable = rows.filter(r => r.editable).length;
+    const d = draftOf(s.file).vehicles || {};
+    return `<div class="section-head"><h2>Vehicle editor</h2>${riskTag('experimental')}
+      <p>Inspect saved vehicle records and edit license plates in supported records. Model changes, tuning, fuel and repairs remain read-only. Keep an untouched backup; these edits have not been tested on PS5.</p></div>
+      ${rows.length ? `<p class="note">${nf.format(rows.length)} vehicle records · ${nf.format(valid)} valid CRC32 · ${nf.format(writable)} editable plates</p>
+        <div class="vehicle-grid">${rows.map(r => {
+          const label = r.label || r.model || (r.modelHash ? 'Model 0x' + r.modelHash : 'Unknown vehicle');
+          const draft = d[r.row], current = draft?.newValue ?? r.plate ?? '';
+          return `<article class="vehicle-card"><div class="vehicle-card-head"><h3 data-no-i18n>${esc(label)}</h3><span class="vehicle-check ${r.crcValid ? 'good' : 'bad'}">${r.crcValid ? 'CRC valid' : 'Unsupported / invalid CRC'}</span></div>
+            <p class="note" data-no-i18n>ID: ${esc(r.id || '–')} · ${esc(r.modelHash || '–')} · ${nf.format(r.bytes || 0)} B</p>
+            ${r.editable ? `<label class="vehicle-plate-label">License plate<input class="vehicle-plate" data-plate="${r.row}" type="text" maxlength="8" value="${esc(current)}" autocomplete="off" spellcheck="false" aria-invalid="false" ${running() ? 'disabled' : ''}></label>
+            <span class="was" data-plate-was="${r.row}">${draft ? 'was ' + esc(r.plate) : ''}</span><p class="note">1–8 uppercase letters, digits or spaces; at least one letter.</p>` : `<div class="vehicle-plate-read"><span>License plate</span><strong data-no-i18n>${esc(r.plate || '–')}</strong></div><p class="note">Read-only record format</p>`}
+          </article>`;
+        }).join('')}</div>` : '<div class="callout">No supported vehicle records in this save.</div>'}`;
+  }
+  function onPlate(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const row = S.detail[s.file]?.vehicles?.records.find(r => String(r.row) === el.dataset.plate);
+    if (!row?.editable) return;
+    const d = draftOf(s.file);
+    d.vehicles ||= {};
+    el.value = el.value.toUpperCase();
+    const value = el.value.trimEnd();
+    const ok = /^[A-Z0-9 ]{1,8}$/.test(value) && /[A-Z]/.test(value) && value.length <= 8;
+    el.setAttribute('aria-invalid', String(!ok));
+    if (!ok || value === row.plate) delete d.vehicles[row.row];
+    else d.vehicles[row.row] = {row: row.row, id: row.id, crc: row.crc, value: row.plate,
+      newValue: value, label: 'License plate (' + (row.label || row.id) + ')'};
+    const was = $("[data-plate-was='" + row.row + "']");
+    if (was) was.textContent = d.vehicles[row.row] ? 'was ' + row.plate : '';
+    el.classList.toggle('changed', !!d.vehicles[row.row]);
+    renderPending(); renderCounts();
   }
 
   // ---- guns: add the guns a character doesn't have yet, built as the game builds a gun you buy (guns.py)
@@ -1846,7 +1897,7 @@
     const n = {money: Object.keys(d.money).length, ammo: Object.keys(d.ammo).length + gunCount(d.guns), stats: 0, all: 0};
     const feat = new Set((S.detail[S.slot]?.featured || []).flatMap(f => f.entries.map(e => `${e.group}:${e.row}`)));
     const stunt = S.stuntKeys[S.slot] || new Set();
-    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length;
+    n.completion = compCount(d.completion, S.slot); n.world = worldCount(d.world); n.data = Object.keys(d.raw || {}).length; n.vehicles = Object.keys(d.vehicles || {}).length;
     for (const k of Object.keys(d.stats)) n[stunt.has(k) ? 'completion' : feat.has(k) ? 'stats' : 'all']++;
     for (const el of $$('[data-count]')) el.textContent = n[el.dataset.count] || '';
   }
@@ -1869,15 +1920,19 @@
     if (st.offlineOnly) {
       const s = slotOf(S.slot);
       if (!s) return empty('Import a save first.', 'save');
-      return `<section class="title-card"><span class="chip">Local export</span><h1>Download your save</h1>
-        <p>The original remains unchanged. Export the verified edited copy in its original format before closing ViceHex: the workspace is held in memory. This does not write anything to your PS5.</p></section>
-        <div class="panel stack"><p data-no-i18n>${esc(missionName(s))} · ${esc(s.format)}</p>
-          <p>Original SHA-256: <code data-no-i18n>${esc(s.originalSha256)}</code></p>
-          ${s.outputSha256 ? `<p>Export SHA-256: <code data-no-i18n>${esc(s.outputSha256)}</code></p>` : ''}
-          <div class="row"><button class="btn primary" data-act="offline-export" ${running() || !s.modified ? 'disabled' : ''}>${ic('download')}Download edited copy</button>
-          <button class="btn" data-act="offline-backup" ${running() ? 'disabled' : ''}>${ic('save')}Download original backup</button>
-          <button class="btn" data-act="go" data-view="edit">Edit more</button>
-          <button class="btn danger" data-act="restore" ${running() || !s.modified ? 'disabled' : ''}>Undo saved edits</button></div>
+      return `<section class="title-card"><span class="chip">Local export</span><h1>Download your saves</h1>
+        <p>Originals remain unchanged. Download verified copies before closing ViceHex: the workspace is held in memory. This does not write anything to your PS5.</p></section>
+        <div class="panel stack">
+          <div class="row"><button class="btn primary" data-act="offline-archive" ${running() ? 'disabled' : ''}>${ic('download')}Download all current files (ZIP)</button>
+          <button class="btn" data-act="offline-archive-original" ${running() ? 'disabled' : ''}>Download all originals (ZIP)</button>
+          <button class="btn" data-act="go" data-view="edit">Edit more</button></div>
+          ${sortedSlots(st).map(x => `<div class="field"><div class="name"><span data-no-i18n>${esc(missionName(x))}</span> · ${esc(x.format)}${x.modified ? ' · Edited' : ''}
+          <span class="help">Original SHA-256: <code data-no-i18n>${esc(x.originalSha256)}</code></span>
+          ${x.outputSha256 ? `<span class="help">Export SHA-256: <code data-no-i18n>${esc(x.outputSha256)}</code></span>` : ''}</div>
+          <div class="inputs"><button class="btn primary small" data-act="offline-export" data-file="${esc(x.file)}" ${running() || !x.modified ? 'disabled' : ''}>Edited copy</button>
+          <button class="btn small" data-act="offline-backup" data-file="${esc(x.file)}" ${running() ? 'disabled' : ''}>Original</button>
+          <button class="btn small" data-act="offline-restore" data-file="${esc(x.file)}" ${running() || !x.modified ? 'disabled' : ''}>Undo</button>
+          <button class="btn small" data-act="offline-remove" data-file="${esc(x.file)}" ${running() ? 'disabled' : ''}>Remove</button></div></div>`).join('')}
           ${jobBox('restore patch')}</div>`;
     }
     const job = st.job || {};
@@ -2154,7 +2209,7 @@
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
     const gunList = Object.entries(d.guns || {}).filter(([, v]) => (v || []).length)
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}), ...compList];
     const html = !n && s.modified && !isDirty
       ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
          <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`
@@ -2258,33 +2313,40 @@
     total.value = toDisplay(sum, unit);
   }
 
-  async function importOfflineFile(file) {
-    if (!file || !S.state?.offlineOnly || S.importBusy) return;
-    if (file.size < 1 || file.size > 64 * 1024 * 1024) { toast('Choose a file up to 64 MiB.', 'error'); return; }
-    if (S.state.hasSession && !confirm('Replace the current workspace? Download any edited copy first.')) return;
+  async function importOfflineFiles(files) {
+    if (!files.length || !S.state?.offlineOnly || S.importBusy || running()) return;
     S.importBusy = true;
-    const msg = $('#offline-import-status'); if (msg) msg.textContent = 'Validating save locally…';
+    const msg = $('#offline-import-status'); if (msg) msg.textContent = 'Validating saves locally…';
+    const errors = []; let imported = 0;
     try {
-      const response = await fetch('/api/offline/import', {method:'POST',
-        headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)}, body:file});
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || data.error || 'Import failed');
-      S.manualView = null; S.tab = 'overview'; S.mainKey = ''; onState(data);
-    } catch (e) { if (msg) msg.textContent = e.message; toast(e.message, 'error'); }
-    finally { S.importBusy = false; }
+      for (const file of files) {
+        try {
+          if (file.size < 1 || file.size > 64 * 1024 * 1024) throw new Error('Choose a file up to 64 MiB.');
+          const response = await fetch('/api/offline/import', {method:'POST',
+            headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)}, body:file});
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || data.error || 'Import failed');
+          imported++;
+        } catch (e) { errors.push(file.name + ': ' + e.message); }
+      }
+      if (imported) { const latest = await api('/api/state'); S.manualView = null; S.tab = 'overview'; S.mainKey = ''; onState(latest); }
+      const result = 'Imported ' + imported + ' of ' + files.length + ' files.' + (errors.length ? ' ' + errors.join('; ') : '');
+      if (msg?.isConnected) msg.textContent = result;
+      toast(result, errors.length ? 'error' : undefined);
+    } catch (e) { toast(e.message || 'Import status unavailable.', 'error'); } finally { S.importBusy = false; }
   }
-  document.addEventListener('change', e => { if (e.target.id === 'offline-file') importOfflineFile(e.target.files[0]); });
+  document.addEventListener('change', e => { if (e.target.id === 'offline-file') importOfflineFiles(Array.from(e.target.files)); });
   document.addEventListener('dragover', e => { if (e.target.closest?.('#offline-drop')) e.preventDefault(); });
   document.addEventListener('drop', e => {
     if (!e.target.closest?.('#offline-drop')) return;
-    e.preventDefault(); importOfflineFile(e.dataTransfer.files[0]);
+    e.preventDefault(); importOfflineFiles(Array.from(e.dataTransfer.files));
   });
 
   // ------------------------------------------------------------ events
   document.addEventListener('toggle', e => { const k = e.target?.dataset?.keep; if (k) S.keep[k] = e.target.open; }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || S.importBusy) return;
     const a = b.dataset.act;
     if (a === 'deleted') { S.deleted = b.checked; const up = $('[data-act="upload"]'); if (up) up.disabled = !(S.deleted && !running()); return; }
     if (a === 'pick-exp') { S.compExp[S.slot] = b.checked; return; }
@@ -2320,8 +2382,27 @@
     if (a === 'download') { act('/api/download'); return; }
     if (a === 'choose-account') { act('/api/choose-account', {owner: b.dataset.owner}); return; }
     if (a === 'cancel') { act('/api/cancel'); return; }
+    if (a === 'offline-archive' || a === 'offline-archive-original') {
+      const original = a === 'offline-archive-original';
+      // Navigate only to the fixed, local download endpoint.
+      fetch('/api/offline/archive' + (original ? '?original=1' : ''), {cache:'no-store'}).then(async response => {
+        if (!response.ok) throw new Error('Archive export failed');
+        const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
+        if (!url.startsWith('blob:')) { URL.revokeObjectURL(url); throw new Error('Invalid download URL'); }
+        link.href = url; link.download = original ? 'ViceHex-originals.zip' : 'ViceHex-current.zip';
+        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }).catch(e => toast(e.message, 'error'));
+      return;
+    }
+    if (a === 'offline-remove' || a === 'offline-restore') {
+      const slot = slotOf(b.dataset.file); if (!slot) return;
+      if (!confirm(a === 'offline-remove' ? 'Remove this file and its workspace edits? Download a copy first.' : 'Undo saved edits to this file only?')) return;
+      const path = a === 'offline-remove' ? '/api/offline/remove' : '/api/restore';
+      act(path, {file:slot.file}, out => { if (a === 'offline-remove') { delete S.drafts[slot.file]; onState(out); } });
+      return;
+    }
     if (a === 'offline-export' || a === 'offline-backup') {
-      const slot = slotOf(S.slot); if (!slot) return;
+      const slot = slotOf(b.dataset.file || S.slot); if (!slot) return;
       const original = a === 'offline-backup';
       fetch('/api/offline/export?file=' + encodeURIComponent(slot.file) + (original ? '&original=1' : ''), {cache:'no-store'}).then(async response => {
         if (!response.ok) throw new Error('Export failed');
@@ -2575,10 +2656,10 @@
     if (a === 'save') {
       const s = slotOf(S.slot);
       const d = draftList(draftOf(s.file));
-      const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
+      const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !d.vehicles.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
       if (none && !s.modified) return;
       if (none) {
-        if (confirm(T('You removed every edit for this save. Put its original back instead?'))) act('/api/restore', {}, () => { S.drafts = {}; });
+        if (confirm(T('You removed every edit for this save. Put its original back instead?'))) act('/api/restore', S.state?.offlineOnly ? {file:s.file} : {}, () => { if (!S.state?.offlineOnly) S.drafts = {}; });
         return;
       }
       if (mustSignIn(S.state)) { goSignIn('edit'); return; }   // the drafts stay here while signing in
@@ -2630,6 +2711,7 @@
     const el = e.target;
     if (el.dataset.edit && el.type !== 'checkbox') onEdit(el);
     if (el.dataset.world) onWorld(el);
+    if (el.dataset.plate !== undefined) onPlate(el);
     if (el.dataset.raw && el.type !== 'checkbox') onRaw(el);
     if (el.dataset.find === 'q') {
       S.find.q = el.value; S.find.limit = 150;

@@ -1,5 +1,7 @@
 """Offline file workflow tests; no console, cloud or third-party code."""
 import base64
+import io
+import zipfile
 import http.client
 import json
 import os
@@ -121,6 +123,37 @@ class OfflineTests(unittest.TestCase):
                 offline.write_verified(target, b"other", {"outputSha256": offline.sha(b"other")})
             self.assertEqual(target.read_bytes(), out)
 
+    def test_probe_read_only(self):
+        self.assertEqual(offline.probe(fixture())["format"], "JSAV")
+        self.assertEqual(offline.probe(asav(fixture()))["format"], "ASAV")
+        self.assertEqual(offline.probe(b'{"a":1}')["format"], "JSON")
+        self.assertEqual(offline.probe(bytes.fromhex("0200000000000000") + bytes(1024*1024-8))["format"], "opaque-v2-candidate")
+        self.assertFalse(offline.probe(b"unknown")["editable"])
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as archive:
+            archive.writestr("../never-extracted", b"test")
+        report = offline.probe(buf.getvalue())
+        self.assertEqual(report["format"], "ZIP")
+        self.assertEqual(report["members"], 1)
+        self.assertEqual(report["uncompressedBytes"], 4)
+        self.assertFalse(report["editable"])
+
+    def test_read_only_compare(self):
+        original = fixture()
+        changed, _ = offline.edit(original, {"ammo": [ammo_edit()]})
+        report = offline.compare_files(original, changed)
+        self.assertEqual(report["inputFormats"], ["JSAV", "JSAV"])
+        self.assertEqual(report["inputSha256"], [offline.sha(original), offline.sha(changed)])
+        self.assertTrue(report["changedSections"])
+        self.assertIsNone(report["scriptLaw"]["identical"])
+        self.assertEqual(offline.compare_files(original, original)["changedSections"], [])
+        self.assertEqual(offline.compare_files(original, changed, section="138c815f")["changedSections"], [])
+        self.assertTrue(offline.compare_files(asav(original), changed, provider=FakeCodec())["changedSections"])
+        with self.assertRaises(ValueError):
+            offline.compare_files(original, changed, section="invalid")
+        with self.assertRaises(ValueError):
+            offline.compare_files(original, b"not a save")
+
     def test_codec_pin(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "not_codec.py"
@@ -219,6 +252,71 @@ class OfflineHttpTests(unittest.TestCase):
             self.assertEqual(self.request("/api/restore", b"{}")[0], 200)
             self.assertFalse(wait_job()["slots"][0]["modified"])
             self.assertEqual(self.request(url)[1], fixture())
+
+    def test_multi_save_atomic_batch_archive_and_remove(self):
+        with patch.object(app, "OFFLINE_ONLY", True), patch.dict(app.STATE, {"session": None, "slots": [], "entryId": None}), patch.dict(app.OFFLINE_FILES, {}, clear=True), patch.dict(app.CACHE, {}, clear=True), patch.dict(app.JOB, {"status": "idle"}), patch.object(app.money, "scan", return_value={"items": [], "ledger": None}):
+            a = fixture()
+            second_edit = dict(ammo_edit(), newValue=20)
+            b, _ = offline.edit(a, {"ammo": [second_edit]})
+            for raw in (a, b):
+                code, result = self.request("/api/offline/import", raw, {"X-ViceHex-Name": "same.jsav"})
+                self.assertEqual(code, 200, result)
+            slots = json.loads(result)["slots"]
+            first, second = [x["file"] for x in slots]
+            self.assertEqual(len(slots), 2)
+            self.assertEqual(self.request("/api/offline/import", a)[0], 400)
+            def post(path, obj):
+                code, result = self.request(path, json.dumps(obj).encode())
+                self.assertEqual(code, 200, result)
+            def wait_job(expected):
+                for _ in range(100):
+                    st = json.loads(self.request("/api/state")[1])
+                    if st["job"]["status"] != "running":
+                        self.assertEqual(st["job"]["status"], expected, st["job"])
+                        return st
+                    time.sleep(.02)
+                self.fail("job did not finish")
+            post("/api/patch-many", {"items":[{"slot":first, "ammo":[ammo_edit()]}, {"slot":second, "ammo":[dict(ammo_edit(), value=999)]}]})
+            st = wait_job("error")
+            self.assertFalse(any(x["modified"] for x in st["slots"]))
+            post("/api/patch-many", {"items":[{"slot":first, "ammo":[ammo_edit()]}, {"slot":second, "ammo":[dict(ammo_edit(), value=20, newValue=42)]}]})
+            st = wait_job("done")
+            self.assertTrue(all(x["modified"] for x in st["slots"]))
+            for originals in (False, True):
+                code, content = self.request("/api/offline/archive" + ("?original=1" if originals else ""))
+                self.assertEqual(code, 200)
+                with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                    report = json.loads(archive.read("manifest.json"))
+                    self.assertEqual(len(report["files"]), 2)
+                    for i, item in enumerate(report["files"]):
+                        data = archive.read(item["file"])
+                        self.assertEqual(offline.sha(data), item["sha256"])
+                        if originals:
+                            self.assertEqual(data, (a, b)[i])
+                        else:
+                            self.assertEqual(offline.inspect(data)["ammo"][0]["value"], (100, 42)[i])
+            post("/api/restore", {"file":first})
+            st = wait_job("done")
+            self.assertFalse(st["slots"][0]["modified"])
+            self.assertTrue(st["slots"][1]["modified"])
+            post("/api/offline/remove", {"file":first})
+            self.assertEqual(self.request("/api/offline/export?file=" + first)[0], 404)
+            self.assertEqual(len(json.loads(self.request("/api/state")[1])["slots"]), 1)
+
+    def test_compare_and_probe_api(self):
+        original = fixture()
+        changed, _ = offline.edit(original, {"ammo":[ammo_edit()]})
+        body = struct.pack("<I", len(original)) + original + changed
+        code, result = self.request("/api/offline/compare", body)
+        self.assertEqual(code, 200, result)
+        self.assertTrue(json.loads(result)["changedSections"])
+        self.assertEqual(self.request("/api/offline/compare", body, {"X-ViceHex-Section":"bad"})[0], 400)
+        self.assertEqual(self.request("/api/offline/compare", struct.pack("<I", 999999) + b"ab")[0], 400)
+        self.assertEqual(self.request("/api/offline/compare", body, {"Origin":"https://evil.example"})[0], 403)
+        code, result = self.request("/api/offline/probe", original)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(result)["format"], "JSAV")
+        self.assertEqual(self.request("/api/offline/probe", b"PKbroken")[0], 400)
 
     def test_reject_bad_requests(self):
         self.assertEqual(self.request("/api/offline/inspect", fixture(), {"Origin":"https://evil.example"})[0], 403)

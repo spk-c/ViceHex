@@ -23,7 +23,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Inventory: experimental missing ordinary ammo additions with observed donor rows and owned matching weapons (synthetic tests only).
 - [x] Read-only registered inventory overview for consumables, tools, wardrobe and vehicles.
 - [ ] PS5 validation of missing-ammo additions; validate new consumable/tool entries and capacity rules.
-- [ ] Vehicle editor: identify the record checksum and validate model, repair, fuel, plates and storage edits.
+- [x] Vehicle editor: identify outer CRC32 and implement experimental plate edits for validated simple records.
+- [ ] Validate plate edits on a PS5, then identify model, repair, fuel, tuning and storage fields using controlled before/after saves.
 - [ ] Character customization: validate wardrobe, hairstyle and appearance entries.
 - [ ] World editor: validate spawn coordinates and gang-heat state across save/reload.
 

@@ -240,3 +240,19 @@ input[type="number"]:focus,input[type="search"]:focus,input.ip:focus { box-shado
 .inventory-scroll { overflow-x: auto; margin-block: .5rem; }
 .inventory-scroll table { min-width: 23rem; }
 .inventory-scroll td { overflow-wrap: anywhere; }
+
+/* Vehicle records: compact cards with explicit CRC state and plate fields. */
+.vehicle-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:.8rem; margin-top:1rem; }
+.vehicle-card { min-width:0; border:1px solid var(--vh-line-2); background:var(--vh-surface-1); border-radius:7px; padding:1rem; display:grid; align-content:start; gap:.6rem; }
+.vehicle-card-head { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+.vehicle-card-head h3 { font-size:1.05rem; overflow-wrap:anywhere; }
+.vehicle-check { font-size:.75rem; font-weight:550; }
+.vehicle-check.good { color:var(--vh-sign-green-text); }
+.vehicle-check.bad { color:var(--vh-sign-yellow-text); }
+.vehicle-plate-label,.vehicle-plate-read { display:grid; gap:.4rem; font-size:.82rem; color:var(--vh-text-2); }
+.vehicle-plate { width:100%; min-height:2.6rem; padding:.45rem .7rem; font:600 1.05rem/1.2 monospace; letter-spacing:.12em; color:var(--vh-text-1); background:var(--vh-input-bg); border:1px solid var(--vh-line-control); border-radius:5px; }
+.vehicle-plate.changed { border-color:#f6bf7d; }
+.vehicle-plate[aria-invalid="true"] { border-color:#fd5d62; }
+.vehicle-plate:focus-visible { outline:2px solid var(--vh-focus); outline-offset:2px; }
+.vehicle-card .was:empty { display:none; }
+.vehicle-plate-read strong { font-family:monospace; letter-spacing:.1em; }

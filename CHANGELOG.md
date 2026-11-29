@@ -12,6 +12,9 @@
 
 - Preserve prior GarlicSaves downloads on errors; persist interrupted-import recovery journals and block affected uploads.
 - Add weapon inventory round-trip, network failure and interrupted-import tests.
+- Add an experimental Vehicle Editor with model-hash inspection, verified CRC32 and limited license-plate editing on recognized simple records.
+- Preserve unrelated vehicle bytes, reject stale or unsupported records, retain generic vehicle-section write protection and exclude vehicle edits from cross-save copying.
+- Add eight vehicle regression tests and four responsive browser checks.
 
 - Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
 - Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
