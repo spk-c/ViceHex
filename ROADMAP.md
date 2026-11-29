@@ -31,7 +31,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Experimental consumable quantity edits and donor-backed missing pocket items; parachute addition covered by synthetic tests.
 - [ ] PS5 validation of missing-ammo, consumable and parachute edits; verify usable capacities and other tools.
 - [x] Experimental weapon customization with 15 observed model/kit/slot groups (18 real decoded alternative edits verified in RAM).
-- [ ] Validate attachment changes in-game; establish weapon finish and new attachment slot recipes from controlled comparisons.
+- [x] Initial maintainer-reported success with the new editor functions, following the weapon customization update (2026-11-29).
+- [ ] Record platform, per-configuration results and save/reload persistence; establish weapon finish and new attachment slot recipes from controlled comparisons.
 - [x] Vehicle editor: identify outer CRC32 and implement experimental plate edits for validated simple records.
 - [x] Parse both observed vehicle block layouts and add experimental light-state reset and component inspection.
 - [x] Initial PS5 success for plate editing and light-state reset (maintainer report, 2026-11-29).

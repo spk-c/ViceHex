@@ -2,6 +2,8 @@
 
 ## 1.38.1 (preview)
 
+- Record maintainer-reported success with the new editor functions after commit 62c04c4. Platform, individual configurations and save/reload persistence were not specified; experimental safeguards remain enabled.
+
 - Add experimental registered weapon kit inspection and named component variants in the Inventory tab, with exact model/kit/slot validation, existing-alternative switching and observed single-row replacements.
 - Add three regression tests and four browser checks; no weapon paint writer or unverified arbitrary part IDs.
 

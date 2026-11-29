@@ -1,6 +1,6 @@
 {
 "Weapon customization": "Waffenanpassung",
-"Inspect registered weapon kits and select observed alternatives for supported equipped slots. Existing alternative rows are switched; single rows can be replaced by an observed variant. No new slots or arbitrary parts are added. Not verified in-game.": "Registrierte Waffen-Kits ansehen und beobachtete Alternativen für unterstützte ausgerüstete Slots auswählen. Vorhandene Alternativen werden umgeschaltet; einzelne Einträge können durch beobachtete Varianten ersetzt werden. Keine neuen Slots oder beliebigen Teile. Nicht im Spiel bestätigt.",
+"Inspect registered weapon kits and select observed alternatives for supported equipped slots. Existing alternative rows are switched; single rows can be replaced by an observed variant. No new slots or arbitrary parts are added. Initial maintainer-reported success; platform, individual configurations and save/reload persistence not documented.": "Registrierte Waffen-Kits ansehen und beobachtete Alternativen für unterstützte ausgerüstete Slots auswählen. Vorhandene Alternativen werden umgeschaltet; einzelne Einträge können durch beobachtete Varianten ersetzt werden. Keine neuen Slots oder beliebigen Teile. Erster Erfolg vom Projektbetreuer gemeldet; Plattform, einzelne Konfigurationen und dauerhafte Speicherung nach erneutem Laden nicht dokumentiert.",
 "No registered parts.": "Keine registrierten Teile.",
 "No supported weapon kits.": "Keine unterstützten Waffen-Kits.",
 "The weapon kit layout could not be validated.": "Waffen-Kit-Struktur konnte nicht validiert werden.",
