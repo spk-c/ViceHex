@@ -119,6 +119,10 @@ def _load(b):
     secs = [b[e[3]:e[3] + e[4]] for e in ents]
     gaps = [b[ents[i][3] + ents[i][4]:ents[i + 1][3]] for i in range(n - 1)]
     end = ents[-1][3] + ents[-1][4]
+    # The known trailer is four bytes followed only by zero padding.
+    # Refuse unknown trailing data rather than silently destroying it on rebuild.
+    if any(b[end + 4:]):
+        raise SaveError('unsupported_trailing_data')
     return ents, secs, gaps, b[:ents[0][3]], b[end:end + 4]
 
 

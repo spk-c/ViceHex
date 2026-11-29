@@ -273,30 +273,37 @@ def start_job(kind, fn):
                    wait=None, log=[], slotFile=None, slotIndex=None, slotCount=None)
         CANCEL.clear()
 
-    def failed(code, detail):
-        log('FAIL %s %s' % (code, detail))
-        with LOCK:
-            JOB.update(status='error', error={'code': code, 'detail': scrub(detail)[:300]}, needPower=False, accounts=None, wait=None)
+        job_id = JOB['id']
 
     def run():
+        error = None
         try:
             fn()
-            with LOCK:
-                JOB.update(status='done', needPower=False, accounts=None)
         except Fail as e:
-            failed(e.code, e.detail)
-        except garlic.NotSignedIn:              # a backstop: no job that needs the key starts without one, and Sign out waits
-            failed('not_signed_in', '')
-        except garlic.GarlicRefused as e:       # its text is the HTTP status and the wait, never GarlicSaves' words
-            failed(GARLIC_REFUSED.get(e.reason, 'internal'), e)
-        except Exception as e:
+            error = (e.code, e.detail)
+        except garlic.NotSignedIn:
+            error = ('not_signed_in', '')
+        except garlic.GarlicRefused as e:
+            error = (GARLIC_REFUSED.get(e.reason, 'internal'), e)
+        except BaseException as e:
             log(traceback.format_exc()[-600:])
-            with LOCK:
-                JOB.update(status='error', error={'code': 'internal', 'detail': scrub(repr(e))[:300]}, needPower=False, accounts=None)
+            error = ('internal', repr(e))
         finally:
-            kill_proc()
+            # Keep the job busy until its process has been fully cleaned up.
+            try:
+                kill_proc()
+            except Exception as e:
+                error = error or ('internal', repr(e))
+            with LOCK:
+                if error:
+                    code, detail = error
+                    log('FAIL %s %s' % (code, detail))
+                    JOB.update(status='error', error={'code': code, 'detail': scrub(detail)[:300]},
+                               needPower=False, accounts=None, wait=None)
+                else:
+                    JOB.update(status='done', needPower=False, accounts=None, wait=None)
     threading.Thread(target=run, daemon=True).start()
-    return JOB['id']
+    return job_id
 
 
 def stage(s, **kw):
@@ -306,7 +313,8 @@ def stage(s, **kw):
 
 
 def kill_proc():
-    p = PROC['p']; PROC['p'] = None
+    with LOCK:
+        p = PROC['p']; PROC['p'] = None
     if p and p.poll() is None:
         try:
             subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True, creationflags=NOWIN) if os.name == 'nt' else p.kill()
@@ -317,7 +325,11 @@ def kill_proc():
 def spawn(args, env=None, stdin_text=None):
     p = subprocess.Popen(py_cmd(*args), cwd=str(DATA), env=vendor_env(env), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          stdin=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', creationflags=NOWIN)
-    PROC['p'] = p
+    with LOCK:
+        PROC['p'] = p
+        if CANCEL.is_set():
+            kill_proc()
+            raise Fail('cancelled')
     if stdin_text is not None:
         p.stdin.write(stdin_text); p.stdin.flush()
     return p
@@ -819,6 +831,8 @@ CACHE = {}
 OFFLINE_FILES = {}  # immutable original and verified output, RAM only
 OFFLINE_MAX_FILES = 16
 OFFLINE_MAX_BYTES = 256 * 1024 * 1024
+# A bounded number of memory-intensive binary requests, independent of job state.
+OFFLINE_REQUESTS = threading.BoundedSemaphore(1)
 
 
 def slot_by_file(name):
@@ -847,7 +861,7 @@ def offline_prepare(data, name):
     return slot, {'original': data, 'plain': plain, 'output': data}
 
 
-def offline_import_many(files):
+def offline_import_many(files, *, from_archive=False):
     """Verify every file before changing the workspace; no partial ZIP import."""
     with LOCK:
         if JOB['status'] == 'running':
@@ -856,11 +870,12 @@ def offline_import_many(files):
             raise ValueError('Offline workspace file limit reached (16 files)')
         used = sum(len(e['original']) + len(e['plain']) for e in OFFLINE_FILES.values())
         outputs = sum(len(e['output']) for e in OFFLINE_FILES.values())
-        seen = {offline_save.sha(e['original']) for e in OFFLINE_FILES.values()}
+        existing = {offline_save.sha(e['original']) for e in OFFLINE_FILES.values()}
+        seen = set(existing)
         staged = []
         for data, name in files:
             digest = offline_save.sha(data)
-            if digest in seen:
+            if digest in existing or (not from_archive and digest in seen):
                 raise ValueError('This save is already in the workspace')
             if used + len(data) > OFFLINE_MAX_BYTES or outputs + len(data) > OFFLINE_MAX_BYTES:
                 raise ValueError('Offline workspace memory limit reached')
@@ -889,12 +904,13 @@ def offline_import(data, name):
 
 
 def offline_import_archive(data):
-    return offline_import_many(offline_save.archive_entries(data))
+    return offline_import_many(offline_save.archive_entries(data), from_archive=True)
 
 
 def offline_patch_many(items):
     """Prepare every output before committing any changes to the RAM workspace."""
     staged = []
+    staged_bytes = 0
     for n, (slot_file, edits) in enumerate(items, 1):
         slot = slot_by_file(slot_file)
         if not slot:
@@ -906,6 +922,9 @@ def offline_patch_many(items):
             changes = summarize(report['edits'])
         except (ValueError, money.SaveError) as e:
             raise Fail('save_' + str(e))
+        staged_bytes += len(out)
+        if staged_bytes > OFFLINE_MAX_BYTES:
+            raise Fail('offline_output_limit')
         staged.append((slot, entry, out, report, edits, changes))
     with LOCK:
         new_sizes = {slot['file']: len(out) for slot, entry, out, report, edits, changes in staged}
@@ -974,7 +993,9 @@ def offline_archive(original=False):
             manifest.append({'file': name, 'originalName': slot['subtitle'], 'format': slot['format'],
                              'sha256': offline_save.sha(data), 'originalSha256': slot['originalSha256']})
         z.writestr('manifest.json', json.dumps({'originals': original, 'files': manifest}, indent=2))
-    return buffer.getvalue()
+    result = buffer.getvalue()
+    offline_save.archive_entries(result)
+    return result
 
 
 def cached(key, fn):
@@ -1179,12 +1200,20 @@ def restore_session():
                 continue
             orig = sess / 'orig' / f.name
             s['modified'] = orig.is_file() and orig.read_bytes() != f.read_bytes()   # the transfer library already holds an edited save
-            ed = sess / 'mod' / (f.name + '.edits.json')                  # edits applied before a restart
-            if s['modified'] and ed.is_file():
-                try:
-                    s['applied'] = json.loads(ed.read_text('utf-8'))
-                except ValueError:
-                    pass
+            if s['modified']:
+                mod_dir = sess / 'mod'
+                digest = offline_save.sha(f.read_bytes())
+                keyed = mod_dir / (f.name + '.' + digest + '.edits.json')
+                legacy = mod_dir / (f.name + '.edits.json')
+                # A failed subsequent import must never attach its draft to an
+                # older encrypted image. Old installations retain legacy support.
+                ed = keyed if keyed.is_file() else (
+                    legacy if not any(mod_dir.glob(f.name + '.*.edits.json')) else None)
+                if ed and ed.is_file():
+                    try:
+                        s['applied'] = json.loads(ed.read_text('utf-8'))
+                    except (ValueError, OSError):
+                        pass
             slots.append(s)
     if not slots:
         return
@@ -1467,11 +1496,26 @@ def job_patch(slot_file, edits):
     stage('encrypting')
     enc = sess / 'enc'; enc.mkdir(exist_ok=True)
     out = G.encrypt(str(z), slot['account'], str(enc / slot['file']), on_status=lambda s: log('encrypt: ' + s))
+    # Persist a draft tied to the exact encrypted payload before importing it.
+    # A failed metadata write cannot modify the transfer library. A failed
+    # import leaves the old image and its matching draft untouched.
+    import tempfile
+    digest = offline_save.sha(Path(out).read_bytes())
+    sidecar = sess / 'mod' / (slot['file'] + '.' + digest + '.edits.json')
+    changes = summarize(plog)
+    fd, temporary = tempfile.mkstemp(prefix='.edits-', dir=sidecar.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(edits, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, sidecar)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
     stage('importing')
     run_tool(['poc.dt_local_saves', 'import', str(sess / 'lib'), str(STATE['entryId']), slot['file'], out])
-    (sess / 'mod' / (slot['file'] + '.edits.json')).write_text(json.dumps(edits), 'utf-8')
     with LOCK:
-        slot['modified'] = True; slot['applied'] = edits; slot['changes'] = summarize(plog)
+        slot['modified'] = True; slot['applied'] = edits; slot['changes'] = changes
         STATE['readyToUpload'] = True
     stage('ready_to_upload')
 
@@ -1482,9 +1526,13 @@ def job_restore():
     for s in STATE['slots']:
         if s['modified']:
             run_tool(['poc.dt_local_saves', 'import', str(sess / 'lib'), str(STATE['entryId']), s['file'], str(sess / 'orig' / s['file'])])
-            (sess / 'mod' / (s['file'] + '.edits.json')).unlink(missing_ok=True)
             with LOCK:
                 s['modified'] = False; s['changes'] = []; s['applied'] = None
+                STATE['readyToUpload'] = True
+            try:
+                (sess / 'mod' / (s['file'] + '.edits.json')).unlink(missing_ok=True)
+            except OSError as e:
+                log('Restored original; could not remove old edit metadata: ' + str(e))
     with LOCK:
         STATE['readyToUpload'] = True
     stage('ready_to_upload')
@@ -1710,6 +1758,19 @@ class H(BaseHTTPRequestHandler):
         return separator == '://' and scheme in ('http', 'https') and allowed_authority(authority)
 
     def do_GET(self):
+        path = self.path.split('?', 1)[0]
+        if OFFLINE_ONLY and path in ('/api/offline/archive', '/api/offline/export', '/api/offline/victory/snapshot'):
+            if not self._local_only():
+                return self._send(403, {'error': 'forbidden'})
+            if not OFFLINE_REQUESTS.acquire(blocking=False):
+                return self._send(503, {'error': 'busy'})
+            try:
+                return self._do_GET()
+            finally:
+                OFFLINE_REQUESTS.release()
+        return self._do_GET()
+
+    def _do_GET(self):
         if not self._local_only():
             return self._send(403, {'error': 'forbidden'})
         url = urlsplit(self.path)
@@ -1959,6 +2020,19 @@ class H(BaseHTTPRequestHandler):
         return self._send(status, {'error': error})
 
     def do_POST(self):
+        path = self.path.split('?', 1)[0]
+        if path.startswith('/api/offline/') and path != '/api/offline/remove':
+            if not self._local_only():
+                return self._reject_post(403, 'forbidden')
+            if not OFFLINE_REQUESTS.acquire(blocking=False):
+                return self._reject_post(503, 'busy')
+            try:
+                return self._do_POST()
+            finally:
+                OFFLINE_REQUESTS.release()
+        return self._do_POST()
+
+    def _do_POST(self):
         if not self._local_only():
             return self._reject_post(403, 'forbidden')
         try:
@@ -2031,7 +2105,9 @@ class H(BaseHTTPRequestHandler):
                     STATE['network'] = {'ok': ok, 'proxy': bool(G.proxy)}
                 return self._send(200, STATE['network'])
             if path == '/api/cancel':
-                CANCEL.set(); kill_proc()
+                with LOCK:
+                    if JOB['status'] == 'running':
+                        CANCEL.set(); kill_proc()
                 return self._send(200, {'ok': True})
             if path == '/api/quit':
                 if JOB['status'] == 'running' and JOB['stage'] in ('console_connected', 'transferring'):

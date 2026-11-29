@@ -125,7 +125,6 @@ def archive_entries(data):
             raise ValueError("Invalid archive file list")
         if len(rows) + 1 != len(infos):
             raise ValueError("Archive and manifest member counts differ")
-        seen = set()
         total = 0
         for n, row in enumerate(rows, 1):
             if not isinstance(row, dict) or row.get("format") not in ("JSAV", "ASAV"):
@@ -141,9 +140,6 @@ def archive_entries(data):
                     raise ValueError("Invalid archive digest")
             if manifest["originals"] and row["sha256"] != row["originalSha256"]:
                 raise ValueError("Original archive digest mismatch")
-            if row["sha256"] in seen:
-                raise ValueError("Duplicate save in archive")
-            seen.add(row["sha256"])
             size = archive.getinfo(expected).file_size
             if not 0 < size <= MAX_SIZE:
                 raise ValueError("Invalid archived save size")
@@ -224,6 +220,10 @@ def inspect(data, codec_path=None):
     return result
 
 
+def same_template_identity(output, template):
+    return output[4:16] == template[4:16] and output[0x28:0x160] == template[0x28:0x160]
+
+
 def edit(data, edits, codec_path=None, output_format=None, provider=None):
     fmt = kind(data)
     if not isinstance(edits, dict) or set(edits) - EDIT_KEYS:
@@ -241,7 +241,7 @@ def edit(data, edits, codec_path=None, output_format=None, provider=None):
             out = data
         else:
             out, ok = provider.encrypt_save(changed, data, log=lambda _: None)
-            if (not ok or kind(out) != "ASAV" or out[4:16] != data[4:16]
+            if (not ok or kind(out) != "ASAV" or not same_template_identity(out, data)
                     or decode(out, provider=provider) != changed):
                 raise ValueError("ASAV encryption round-trip verification failed")
     else:
@@ -277,7 +277,7 @@ def convert_to_template(source, template, codec_path=None, provider=None):
     if set(validate_plain(plain)) != set(validate_plain(template_plain)):
         raise ValueError("Source and destination section IDs differ")
     out, ok = provider.encrypt_save(plain, template, log=lambda _: None)
-    if (not ok or kind(out) != "ASAV" or out[4:16] != template[4:16]
+    if (not ok or kind(out) != "ASAV" or not same_template_identity(out, template)
             or decode(out, provider=provider) != plain):
         raise ValueError("Template conversion round-trip verification failed")
     return out, {"format": "ASAV", "header": asav_header(out), "verified": True,
@@ -346,7 +346,7 @@ def repack(plain, template, codec_path=None, provider=None):
         out = template
     else:
         out, ok = provider.encrypt_save(plain, template, log=lambda _: None)
-        if (not ok or kind(out) != "ASAV" or out[4:16] != template[4:16]
+        if (not ok or kind(out) != "ASAV" or not same_template_identity(out, template)
                 or decode(out, provider=provider) != plain):
             raise ValueError("ASAV encryption round-trip verification failed")
     return out, {"format": "ASAV", "originalSha256": sha(template), "jsavSha256": sha(plain),

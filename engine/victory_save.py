@@ -27,8 +27,15 @@ def default_root():
         base = Path(os.environ["VICTORY_DATA_DIR"])
     elif os.environ.get("VICTORY_HOME"):
         base = Path(os.environ["VICTORY_HOME"]) / "data"
-    else:
+    elif os.environ.get("LOCALAPPDATA"):
         base = Path(os.environ["LOCALAPPDATA"]) / "victory" / "data"
+    else:
+        # Non-Windows installations vary. Use an explicit root if this
+        # conventional data directory is not where the emulator is installed.
+        import sys
+        data_home = (Path.home() / "Library" / "Application Support" if sys.platform == "darwin"
+                     else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"))
+        base = data_home / "victory" / "data"
     return base / SUFFIX
 
 
