@@ -2,6 +2,10 @@
 
 ## 1.38.0 (preview)
 
+- Inspect registered vehicle item, preset, owner, parking, property, mod-shop and radio associations; normalize signed SaveKeys for comparison.
+- Add isolated experimental RepairCosts reset for observed small amounts on validated model/item pairs. It does not repair the vehicle or guarantee free repairs in-game.
+- Add three regression tests and four responsive browser checks.
+
 - Add an experimental observed RGB-triplet selector (not verified paint), read-only vehicle component hashes and registered inventory SaveKey associations.
 - Extend the local vehicle comparison tool with model, component and RGB-candidate differences.
 - Record the maintainer's successful follow-up console report without claiming separately confirmed repair or fuel behavior.

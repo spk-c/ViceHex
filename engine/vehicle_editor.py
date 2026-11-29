@@ -139,13 +139,24 @@ def read(b):
         report = read_text(save.text(SEC))
         try:
             import vehicle_links
-            links = vehicle_links.inspect(save.text(money.SEC_INV))
+            inv = save.text(money.SEC_INV)
+            links = vehicle_links.inspect(inv)
+            try:
+                strict_links = vehicle_links.inspect(inv, strict=True)
+            except (money.SaveError, fl.FeatureError, ValueError, KeyError, TypeError, IndexError):
+                strict_links = {}
             report['inventoryLinksAvailable'] = True
         except (money.SaveError, fl.FeatureError, ValueError, KeyError, TypeError, IndexError):
             links = {}
+            strict_links = {}
             report['inventoryLinksAvailable'] = False
+        from vehicle_links import eligible
+        counts = Counter(r['id'] for r in report['records'])
         for row in report['records']:
-            row['inventoryLinks'] = links.get(int(row['id'],16), []) if row['id'] else []
+            ident = int(row['id'],16) if row['id'] else None
+            row['inventoryLinks'] = links.get(ident, [])
+            row['costResettable'] = bool(row['crcValid'] and row.get('layout') and counts[row['id']]==1
+                                         and eligible(strict_links.get(ident, []), row['model']))
         return report
     except (money.SaveError, ValueError, KeyError, TypeError, IndexError, struct.error):
         return {'records': [], 'problem': 'vehicle_layout'}
@@ -166,6 +177,7 @@ def apply(b, changes):
         for key in PATH:
             expected_rows = expected_rows[key]
         text = original
+        inv_text = None
         log = []
         seen = set()
         for change in changes:
@@ -182,17 +194,18 @@ def apply(b, changes):
             condition = change.get('resetCondition', False)
             normalized = change.get('resetNormalized', False)
             appearance = change.get('appearancePreset')
+            cost = change.get('resetRepairCost', False)
             if appearance is not None and (not isinstance(appearance, str) or appearance not in vb.APPEARANCE_PRESETS):
                 raise fl.FeatureError('bad_value')
             if appearance is not None and not row.get('appearanceEditable'):
                 raise fl.FeatureError('read_only')
             if appearance == row.get('appearanceCandidate'):
                 appearance = None
-            if any(type(x) is not bool for x in (repair, condition, normalized)) or sum((repair, condition, normalized, appearance is not None)) > 1:
+            if any(type(x) is not bool for x in (repair, condition, normalized, cost)) or sum((repair, condition, normalized, cost, appearance is not None)) > 1:
                 raise fl.FeatureError('bad_request')
             if condition and not row.get('conditionResettable') or normalized and not row.get('normalizedResettable'):
                 raise fl.FeatureError('read_only')
-            reset = repair or condition or normalized or appearance is not None
+            reset = repair or condition or normalized or cost or appearance is not None
             new = change.get('newValue')
             if not row['editable'] and not (reset and new == row['plate']):
                 raise fl.FeatureError('read_only')
@@ -204,6 +217,8 @@ def apply(b, changes):
                 new = new.rstrip(' ')
             if new == row['plate'] and not reset:
                 continue
+            if not row['crcValid'] or not row.get('layout'):
+                raise fl.FeatureError('read_only')
             data = _payload(rows[i])
             blocks = vb.parse(data)
             edited = bytearray(data)
@@ -232,6 +247,18 @@ def apply(b, changes):
                 edited[pos:pos+3] = bytes.fromhex(appearance)
                 log.append({'what':'vehicle','label':'Experimental RGB-like field ('+name+')',
                             'from':old,'to':appearance})
+            if cost:
+                import vehicle_links
+                if sum(r['id']==row['id'] for r in info.values()) != 1:
+                    raise fl.FeatureError('read_only')
+                if inv_text is None:
+                    inv_text = save.text(money.SEC_INV)
+                old = change.get('repairCostValue')
+                inv_text = vehicle_links.reset_cost(inv_text, int(row['id'],16), row['model'], old)
+                log.append({'what':'vehicle','label':'Experimental repair cost reset ('+name+')',
+                            'from':old,'to':0})
+            if bytes(edited)==data:
+                continue
             crc = zlib.crc32(edited)
             # The condition reset can change the payload length. Preserve the
             # surrounding JSON exactly; replace only this array and its CRC.
@@ -254,11 +281,14 @@ def apply(b, changes):
         if any(not reread[i]['crcValid'] or not reread[i].get('layout') for i in seen):
             raise fl.FeatureError('verify_failed')
         save.set_text(SEC, text)
+        if inv_text is not None:
+            save.set_text(money.SEC_INV, inv_text)
         result = save.build()
-        if fl.Save(result).text(SEC) != text:
+        check = fl.Save(result)
+        if check.text(SEC) != text or (inv_text is not None and check.text(money.SEC_INV) != inv_text):
             raise fl.FeatureError('verify_failed')
         return result, log
     except fl.FeatureError:
         raise
-    except (ValueError, KeyError, TypeError, IndexError, struct.error, je.PathError) as e:
+    except (money.SaveError, ValueError, KeyError, TypeError, IndexError, struct.error, je.PathError) as e:
         raise fl.FeatureError('vehicle_layout') from e

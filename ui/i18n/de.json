@@ -1,4 +1,7 @@
 {
+"Registered vehicle references": "Registrierte Fahrzeugverknüpfungen",
+"Experimental repair cost reset": "Experimentelle Reparaturkosten-Rücksetzung",
+"This does not repair the vehicle. In-game effect unverified.": "Repariert das Fahrzeug nicht. Wirkung im Spiel unbestätigt.",
 "Experimental RGB-like field": "Experimentelles RGB-ähnliches Feld",
 "Observed three-byte presets only. Not a confirmed paint colour. Test separately.": "Nur beobachtete Drei-Byte-Werte. Keine bestätigte Lackfarbe. Separat testen.",
 "Component hashes (read-only)": "Komponenten-Hashes (schreibgeschützt)",

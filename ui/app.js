@@ -773,7 +773,7 @@
   const worldKey = w => stable(w || {});
   const gunsKey = g => stable(Object.fromEntries(Object.entries(g || {}).filter(([, v]) => (v || []).length).map(([k, v]) => [k, [...v].sort()])));
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights, !!c.resetCondition, !!c.resetNormalized, c.appearancePreset || null]).sort());
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights, !!c.resetCondition, !!c.resetNormalized, c.appearancePreset || null, !!c.resetRepairCost, c.repairCostValue ?? null]).sort());
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -947,7 +947,8 @@
             ${r.conditionResettable ? `<label class="vehicle-repair"><input type="checkbox" data-vehicle-reset="resetCondition" data-vehicle-row="${r.row}" ${draft?.resetCondition ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental full condition reset <small>Replace blocks 2, 3, 4, 8 and 9 with the observed empty profile. May affect more than damage. Not PS5-tested.</small></span></label>` : ''}
             ${r.normalizedResettable ? `<label class="vehicle-repair"><input type="checkbox" data-vehicle-reset="resetNormalized" data-vehicle-row="${r.row}" ${draft?.resetNormalized ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental fuel candidate <small>Block 5 normalized value: ${nf.format(r.normalizedState)} → 1.0. Fuel meaning not confirmed. Test separately.</small></span></label>` : ''}
             ${r.appearanceEditable ? `<label class="vehicle-repair"><span>Experimental RGB-like field <small>Observed three-byte presets only. Not a confirmed paint colour. Test separately.</small><select data-vehicle-appearance="${r.row}" ${running() ? 'disabled' : ''}><option value="">Keep #${esc(r.appearanceCandidate)}</option>${r.appearancePresets.filter(p=>p!==r.appearanceCandidate).map(p=>`<option value="${esc(p)}" ${draft?.appearancePreset===p?'selected':''}>#${esc(p)}</option>`).join('')}</select></span></label>` : ''}
-            ${r.inventoryLinks?.length ? `<p class="note">Inventory SaveKey references: ${r.inventoryLinks.map(x=>esc(x.character)+' · 0x'+esc(x.itemHash)).join(' / ')}</p>` : ''}
+            ${r.inventoryLinks?.length ? `<details class="vehicle-inspector"><summary>Registered vehicle references</summary>${r.inventoryLinks.map(x=>`<div class="note"><strong>${esc(x.character)}</strong> · Item 0x${esc(x.itemHash)}<p data-no-i18n>Slot: 0x${esc(x.slotHash || '–')} · Preset: 0x${esc(x.presetHash || '–')}</p><p data-no-i18n>Parking: 0x${esc(x.ParkingSpots || '–')} · Owner: 0x${esc(x.Owners || '–')} · Property: 0x${esc(x.Properties || '–')}</p><p data-no-i18n>Mod shop: 0x${esc(x.ModShops || '–')} · Bitset: 0x${esc(x.VehicleBitSets || '–')} · Radio: 0x${esc(x.LastRadioStations || '–')}</p><p>Stored RepairCosts: ${x.repairCost == null ? '–' : nf.format(x.repairCost)}</p></div>`).join('')}</details>` : ''}
+            ${r.costResettable ? `<label class="vehicle-repair"><input type="checkbox" data-vehicle-reset="resetRepairCost" data-vehicle-row="${r.row}" ${draft?.resetRepairCost ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental repair cost reset <small>Stored RepairCosts: ${nf.format(r.inventoryLinks[0].repairCost)} → 0. This does not repair the vehicle. In-game effect unverified.</small></span></label>` : ''}
             ${r.layout ? `<details class="vehicle-inspector"><summary>Vehicle structure</summary><p class="note" data-no-i18n>${esc(r.layout)} · ${nf.format(r.partCount)} component hashes · ${r.blocks.map(b=>b.tag + ':' + b.bytes).join(' / ')}</p>
               ${r.componentHashes?.length ? `<details><summary>Component hashes (read-only)</summary><div class="component-hashes" data-no-i18n>${r.componentHashes.map(h=>`<code>0x${esc(h)}</code>`).join(' ')}</div></details>` : ''}
               ${r.states?.length ? `<p class="note">Stored component values, not verified health or fuel levels.</p><div class="inventory-scroll"><table class="raw"><thead><tr><th>Component</th><th>Stored value</th></tr></thead><tbody>${r.states.map(x=>`<tr><td data-no-i18n>${esc(x.name || '0x'+x.hash)}</td><td>${esc(String(Math.round(x.value*10000)/10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}</details>` : ''}
@@ -975,10 +976,10 @@
 
   function setVehicleDraft(d, row, value, flags) {
     d.vehicles ||= {};
-    const repair = !!flags.repairLights, condition = !!flags.resetCondition, normalized = !!flags.resetNormalized, appearance = flags.appearancePreset || null;
-    if (value === row.plate && !repair && !condition && !normalized && !appearance) delete d.vehicles[row.row];
+    const repair = !!flags.repairLights, condition = !!flags.resetCondition, normalized = !!flags.resetNormalized, appearance = flags.appearancePreset || null, cost = !!flags.resetRepairCost;
+    if (value === row.plate && !repair && !condition && !normalized && !appearance && !cost) delete d.vehicles[row.row];
     else d.vehicles[row.row] = {row: row.row, id: row.id, crc: row.crc, value: row.plate,
-      newValue: value, repairLights: repair, resetCondition: condition, resetNormalized: normalized, appearancePreset: appearance,
+      newValue: value, repairLights: repair, resetCondition: condition, resetNormalized: normalized, appearancePreset: appearance, resetRepairCost: cost, repairCostValue: cost ? row.inventoryLinks[0].repairCost : null,
       label: 'License plate (' + (row.label || row.id) + ')'};
   }
   function onRepairLights(el) {
@@ -994,7 +995,7 @@
     if (!s) return;
     const row = S.detail[s.file]?.vehicles?.records.find(r => String(r.row) === el.dataset.vehicleRow);
     const flag = el.dataset.vehicleReset;
-    if (!row || !(flag === 'resetCondition' && row.conditionResettable || flag === 'resetNormalized' && row.normalizedResettable)) return;
+    if (!row || !(flag === 'resetCondition' && row.conditionResettable || flag === 'resetNormalized' && row.normalizedResettable || flag === 'resetRepairCost' && row.costResettable)) return;
     setVehicleReset(s, draftOf(s.file), row, flag, el.checked);
   }
   function setVehicleReset(s, d, row, flag, checked) {
@@ -2263,7 +2264,7 @@
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
     const gunList = Object.entries(d.guns || {}).filter(([, v]) => (v || []).length)
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null, c.resetCondition ? {label:'Experimental full condition reset',value:'stored blocks',newValue:'empty profile'} : null, c.resetNormalized ? {label:'Experimental fuel candidate',value:'block 5 scalar',newValue:'1.0'} : null, c.appearancePreset ? {label:'Experimental RGB-like field',value:'observed triplet',newValue:'#'+c.appearancePreset} : null].filter(Boolean)), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null, c.resetCondition ? {label:'Experimental full condition reset',value:'stored blocks',newValue:'empty profile'} : null, c.resetNormalized ? {label:'Experimental fuel candidate',value:'block 5 scalar',newValue:'1.0'} : null, c.appearancePreset ? {label:'Experimental RGB-like field',value:'observed triplet',newValue:'#'+c.appearancePreset} : null, c.resetRepairCost ? {label:'Experimental repair cost reset',value:String(c.repairCostValue),newValue:'0'} : null].filter(Boolean)), ...compList];
     const html = !n && s.modified && !isDirty
       ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
          <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`

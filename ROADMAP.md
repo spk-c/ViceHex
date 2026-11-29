@@ -33,6 +33,9 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Add experimental empty-profile condition reset and separate normalized-state candidate; structural round trips verified only.
 - [ ] Confirm separate condition reset and fuel candidate results and save/reload persistence (successful follow-up reported without individual results); confirm actual fuel field using controlled refuel comparison.
 - [x] Add observed RGB-triplet experiment, read-only component hashes and inventory associations.
+- [x] Identify four observed model/item pairs and expand the registered vehicle reference inspector.
+- [x] Add experimental RepairCosts reset (nine real decoded record occurrences structurally verified in memory).
+- [ ] Verify RepairCosts behavior in-game and establish model/preset and parking/ownership dependencies before enabling model swaps.
 - [ ] Confirm RGB field semantics using a controlled paint change; identify tuning values and model-specific inventory references.
 - [ ] Verify save/reload persistence and additional vehicle models on PS5; identify paint, tuning and model-specific references.
 - [ ] Character customization: validate wardrobe, hairstyle and appearance entries.
