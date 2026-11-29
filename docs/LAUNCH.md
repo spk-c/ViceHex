@@ -33,3 +33,11 @@ Lead with the actual benefit: GTA VI PS5 story-mode save editing without jailbre
 Suggested title: **ViceHex: open-source GTA VI PS5 story-mode save editor (no jailbreak)**
 
 Avoid claims of permanent god mode, full offline PS5 decryption, GTA Online support, or guaranteed compatibility. Encourage genuine stars and feedback; never buy stars or use coordinated fake engagement.
+
+## Prepared launch assets
+
+- `assets/demo.gif`: animated demo of the real editor with synthetic API responses. No real PS5 is connected.
+- `assets/social-preview.png`: upload this 1280 × 640 PNG in Settings → General → Social preview.
+- `website/`: static SEO landing page; build using `python tools/build_website.py`.
+- `.github/workflows/pages.yml`: manually deploy after the repository is public and Pages is configured. Keep the repository private until explicitly approved.
+- After Pages is successfully deployed, change the About website URL to `https://spk-c.github.io/ViceHex/`.

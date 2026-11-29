@@ -32,6 +32,12 @@ ViceHex transfers saves through the PS5's built-in Data Transfer feature. No jai
 
 If ViceHex is useful to you, consider starring the repository to follow its development.
 
+## See ViceHex in action
+
+<p align="center"><img src="assets/demo.gif" alt="ViceHex GTA VI save editor demo: overview and changing a sample bank balance" width="960"></p>
+
+*Actual editor interface with simulated API responses and synthetic sample values. No console is connected and no real save is changed.*
+
 ## Features
 
 | Feature | What you can edit |
