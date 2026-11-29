@@ -47,7 +47,7 @@ If ViceHex is useful to you, consider starring the repository to follow its deve
 | Decrypted JSAV v3 | Local inspection, editing and comparison without a console or GarlicSaves account |
 | Inner ASAV v1 (PS5) | Experimental local file editing with a separately supplied verified codec |
 
-The Xbox / VIctory / Whiplash workflows target local exported story saves, not direct Xbox console or cloud-save access. The destination format and profile layout must be supported. The maintainer reports successful local use of the conversion workflow; actual VIctory file-level editing and conversion have also been byte-verified. Compatibility with every game version, slot and profile is not guaranteed. Some of these features are still in development branches and may not be included in the downloadable release. Keep original backups.
+The Xbox / VIctory / Whiplash workflows target local exported story saves, not direct Xbox console or cloud-save access. The destination format and profile layout must be supported. The maintainer reports successful local use of the conversion workflow; actual VIctory file-level editing and conversion have also been byte-verified. A complete Whiplash backup with three story slots passed direct import, edit, re-encode and export verification. Compatibility with every game version, slot and profile is not guaranteed. These source-preview features may not yet be included in the downloadable release. Keep original backups.
 
 ## Cross-platform save conversion
 
@@ -139,6 +139,10 @@ The launch scripts create an isolated Python environment and install dependencie
 
 Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism. Xbox / VIctory / Whiplash support in development uses exported inner ASAV v2 files and a separately supplied pinned codec; direct console or cloud transfer is not supported.
 
+**PS5 → VIctory converter (experimental):** Select a decrypted PS5 story save (JSAV, ASAV v1 or chives.dat), detect your local VIctory profile or open its export ZIP, choose a destination slot, and download a complete F1-import ZIP in a single workflow. The original profile is backed up automatically; direct console/cloud access and in-game cross-platform compatibility are not verified.
+
+**Xbox / VIctory-NVIDIA (experimental):** ASAV v2 story saves can be opened locally with the verified optional codec. Advanced file tools detect local profiles, import full VIctory ZIPs, preserve other slots and storage when exporting a replacement ZIP, and automatically retain an original backup. Cross-platform inner ASAV conversion is verified by section IDs and a decode round trip; loading converted saves in-game is not yet verified.
+
 ## Advanced money editing (experimental, current source)
 
 Existing bed stash and empty checking-account profiles are detected only when the inventory and statistic mirrors agree. Other balances are locked for the stash profile. Empty checking-account edits can fill existing, known boxes but cannot create accounts or upgrade bank limits. These new paths have synthetic regression tests; ViceHex has not yet verified them on a PS5. See [advanced money research](docs/ADVANCED_MONEY.md).
@@ -176,7 +180,7 @@ Local analysis of decrypted JSAV files works offline. The normal encrypted PS5 s
 
 ### Can I edit Xbox, VIctory or Whiplash saves?
 
-Yes. The development preview targets local exported Xbox-format ASAV v2 story saves and compatible VIctory / Whiplash profiles. Editing and re-encoding require the separately supplied verified codec. Direct Xbox console or cloud transfer is not supported. See the [offline file workflow](docs/OFFLINE_FILES.md).
+Yes. The development preview targets local exported Xbox-format ASAV v2 story saves and compatible VIctory / Whiplash profiles, including full title-directory ZIP backups. Editing and re-encoding require the separately supplied verified codec. Direct Xbox console or cloud transfer is not supported. See the [offline file workflow](docs/OFFLINE_FILES.md).
 
 ### Can I convert a PS5 save to Xbox, VIctory or Whiplash?
 

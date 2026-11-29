@@ -35,12 +35,24 @@ def kind(data):
     if data.startswith(b"JSAV"):
         return "JSAV"
     if data.startswith(b"ASAV"):
-        if len(data) < 0x170 or struct.unpack_from("<III", data, 4) != (1, 1, 3):
+        if len(data) < 0x170 or struct.unpack_from("<III", data, 4) not in ((1, 1, 3), (2, 1, 3)):
             raise ValueError("Unsupported ASAV version, kind or storage mode")
         return "ASAV"
     if data.lstrip().startswith(b"{"):
         return "JSON"
     raise ValueError("Unsupported file. Import inner ASAV, JSAV or decoded story JSON; not an outer PS5 container.")
+
+
+def asav_header(data):
+    """Read story container metadata; authenticity is checked only by decode()."""
+    if kind(data) != "ASAV":
+        raise ValueError("Expected ASAV story save")
+    version, save_kind, mode, flags, header_size, clear, decoded = struct.unpack_from("<7I", data, 4)
+    return {"version": version, "platform": "Xbox/VIctory" if version == 2 else "PS5",
+            "kind": save_kind, "storageMode": mode, "flags": flags, "headerBytes": header_size,
+            "clearBytes": clear, "decodedBytes": decoded, "storedBytes": struct.unpack_from("<I", data, 0x168)[0],
+            "slot": data[0x128:0x160].split(b"\0", 1)[0].decode("ascii", errors="replace"),
+            "title": data[0x28:0x128].decode("utf-16-le", errors="replace").split("\0", 1)[0]}
 
 
 def probe(data):
@@ -55,7 +67,7 @@ def probe(data):
         result.update(format="JSAV", editable=True)
     elif data.startswith(b"ASAV"):
         kind(data)
-        result.update(format="ASAV", needsCodec=True)
+        result.update(format="ASAV", needsCodec=True, header=asav_header(data))
     elif data.startswith(b"PK"):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             members = archive.infolist()
@@ -123,6 +135,8 @@ def inspect(data, codec_path=None):
             raise ValueError("Expected a decoded story JSON object")
         result.update(editable=False, keys=list(doc)[:100])
         return result
+    if fmt == "ASAV":
+        result["header"] = asav_header(data)
     plain = decode(data, codec_path)
     sections = validate_plain(plain)
     result.update(editable=True, sections=len(sections), jsavSha256=sha(plain))
@@ -155,12 +169,47 @@ def edit(data, edits, codec_path=None, output_format=None, provider=None):
             out = data
         else:
             out, ok = provider.encrypt_save(changed, data, log=lambda _: None)
-            if not ok or kind(out) != "ASAV" or decode(out, provider=provider) != changed:
+            if (not ok or kind(out) != "ASAV" or out[4:16] != data[4:16]
+                    or decode(out, provider=provider) != changed):
                 raise ValueError("ASAV encryption round-trip verification failed")
     else:
         raise ValueError("ASAV export requires an original ASAV template")
     return out, {"format": target, "originalSha256": sha(data), "outputSha256": sha(out),
                  "changed": changed != plain, "verified": True, "edits": log}
+
+
+def compare(source, target, codec_path=None, provider=None):
+    """Compare decoded story section IDs, not account files or encrypted bytes."""
+    a, b = (decode(raw, codec_path, provider) for raw in (source, target))
+    sa, sb = validate_plain(a), validate_plain(b)
+    shared = sa.keys() & sb.keys()
+    return {"sourceFormat": kind(source), "targetFormat": kind(target),
+            "sourceDecodedBytes": len(a), "targetDecodedBytes": len(b),
+            "sourceSections": len(sa), "targetSections": len(sb),
+            "sharedSections": len(shared),
+            "identicalSections": sum(sa[k][1] == sb[k][1] for k in shared),
+            "sourceOnly": [f"{k:08x}" for k in sorted(sa.keys() - sb.keys())],
+            "targetOnly": [f"{k:08x}" for k in sorted(sb.keys() - sa.keys())],
+            "sameDecodedData": a == b}
+
+
+def convert_to_template(source, template, codec_path=None, provider=None):
+    """Rebuild a story payload using a verified destination-platform ASAV template.
+    Does not create console containers or VIctory manifests, nor install a save.
+    """
+    if kind(template) != "ASAV":
+        raise ValueError("Destination must be an original ASAV story template")
+    provider = provider or codec(codec_path)
+    plain = decode(source, codec_path, provider)
+    template_plain = decode(template, codec_path, provider)
+    if set(validate_plain(plain)) != set(validate_plain(template_plain)):
+        raise ValueError("Source and destination section IDs differ")
+    out, ok = provider.encrypt_save(plain, template, log=lambda _: None)
+    if (not ok or kind(out) != "ASAV" or out[4:16] != template[4:16]
+            or decode(out, provider=provider) != plain):
+        raise ValueError("Template conversion round-trip verification failed")
+    return out, {"format": "ASAV", "header": asav_header(out), "verified": True,
+                 "sourceSha256": sha(source), "templateSha256": sha(template), "outputSha256": sha(out)}
 
 
 def compare_files(before, after, codec_path=None, section=None, provider=None):
@@ -225,7 +274,8 @@ def repack(plain, template, codec_path=None, provider=None):
         out = template
     else:
         out, ok = provider.encrypt_save(plain, template, log=lambda _: None)
-        if not ok or kind(out) != "ASAV" or decode(out, provider=provider) != plain:
+        if (not ok or kind(out) != "ASAV" or out[4:16] != template[4:16]
+                or decode(out, provider=provider) != plain):
             raise ValueError("ASAV encryption round-trip verification failed")
     return out, {"format": "ASAV", "originalSha256": sha(template), "jsavSha256": sha(plain),
                  "outputSha256": sha(out), "changed": plain != original, "verified": True}
@@ -255,8 +305,20 @@ def main():
     s.add_argument("source", help="Edited JSAV")
     s.add_argument("template", help="Matching original ASAV")
     s.add_argument("destination")
+    s = sub.add_parser("compare-platforms", help="Compare inner story section IDs")
+    s.add_argument("source")
+    s.add_argument("target")
+    s = sub.add_parser("convert-copy", help="Experimental destination-template conversion")
+    s.add_argument("source")
+    s.add_argument("template")
+    s.add_argument("destination")
     a = parser.parse_args()
-    if a.command == "probe":
+    if a.command == "compare-platforms":
+        result = compare(read_file(a.source), read_file(a.target), a.codec)
+    elif a.command == "convert-copy":
+        out, result = convert_to_template(read_file(a.source), read_file(a.template), a.codec)
+        result = write_verified(a.destination, out, result)
+    elif a.command == "probe":
         result = probe(read_file(a.source))
     elif a.command == "compare":
         result = compare_files(read_file(a.before), read_file(a.after), a.codec, a.section)

@@ -11,6 +11,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Offline inspection of already-decrypted JSAV files.
 - [x] Experimental local file workspace and CLI for JSAV edits and optional verified external ASAV codec.
 - [x] Integrate the visual editor tabs with the dedicated offline workspace.
+- [x] Experimental Xbox / VIctory ASAV v2 editing, local profile discovery, verified full ZIP export and template-based conversion.
+- [ ] Verify edited and cross-platform converted saves in-game on owned devices.
 - [ ] Verify an edited ASAV on an owned PS5.
 - [ ] Investigate a separate, optional console helper workflow and Android compatibility (license and hardware verification required).
 - [x] Windows x64, Linux x64 and macOS ARM64 desktop releases with SHA-256 files.
