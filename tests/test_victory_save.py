@@ -82,6 +82,54 @@ class VictoryTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=name):
                 victory.archive_entries(buf.getvalue())
 
+    def test_wrapped_title_backup_normalizes_and_omits_diagnostics(self):
+        import io, zipfile
+        raw = asav()
+        prefix = victory.ZIP_PREFIX + victory.slot_folder("SARC0015") + "/v18/"
+        entries = {prefix + k: v for k,v in victory.slot_files(raw).items()}
+        entries["storage/settings/settings.xml"] = b"settings"
+        def wrapped(extra):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+                z.writestr("7952987A/", b"")
+                for k, v in entries.items():
+                    z.writestr("7952987A/" + k, v)
+                for k, v in extra:
+                    z.writestr(k, v)
+            return buf.getvalue()
+        base = wrapped([("7952987A/crashes.log", b"private"),
+                        ("7952987A/temp/crash.dmp", b"dump"),
+                        ("7952987A/temp/telemetry.json", b"telemetry")])
+        self.assertEqual(victory.archive_entries(base), entries)
+        self.assertEqual(victory.archive_slots(victory.archive_entries(base))["SARC0015"]["version"], 18)
+        output = victory.archive_replace(base, raw, provider=FakeCodec())
+        self.assertEqual(victory.archive_entries(output), entries)
+        with zipfile.ZipFile(io.BytesIO(output)) as z:
+            self.assertTrue(all(n.startswith(("saves/", "storage/")) for n in z.namelist()))
+        for name in ("saves/other", "other/0", "7952987A/../escape",
+                     "7952987A/temp/CON", "7952987A/temp/a:b",
+                     "7952987A/" + prefix + "0", "7952987A/" + prefix + "0/child"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                victory.archive_entries(wrapped([(name, b"bad")]))
+
+    def test_wrapped_backup_never_reads_ignored_payload(self):
+        import io, zipfile
+        from unittest.mock import patch
+        raw = asav()
+        prefix = "7952987A/" + victory.ZIP_PREFIX + victory.slot_folder("SARC0015") + "/v1/"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for k, v in victory.slot_files(raw).items():
+                z.writestr(prefix + k, v)
+            z.writestr("7952987A/temp/crash.dmp", b"diagnostic")
+        real_read = zipfile.ZipFile.read
+        def read(z, member, *args, **kwargs):
+            if member.filename.startswith("7952987A/temp/"):
+                raise AssertionError("ignored file was decompressed")
+            return real_read(z, member, *args, **kwargs)
+        with patch.object(zipfile.ZipFile, "read", read):
+            self.assertIn("SARC0015", victory.archive_slots(victory.archive_entries(buf.getvalue())))
+
     def test_snapshot_and_http_backup(self):
         import app
         import http.client
