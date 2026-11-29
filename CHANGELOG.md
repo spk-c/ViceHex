@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Roll back local import payload and manifests when persistence fails; retain recovery payload if rollback itself fails.
+- Add synthetic tests for all 61 cheat unlocks, collectible counters, inventory integrity and original-save restore failures.
+
 - Add synthetic level, character, challenge and meditation round-trip tests.
 - Refuse console changes during jobs; harden transfer frame lengths, echo sequencing and registry allocation bounds; omit raw request-body hex from transfer logs.
 

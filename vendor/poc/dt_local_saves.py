@@ -3,9 +3,10 @@ import argparse
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
-from poc.dt_layout import PROFILE_FOLDERS, profile_root, metadata_file, manifest_ids, existing_payload
+from poc.dt_layout import PROFILE_FOLDERS, profile_root, metadata_file, manifest_ids, existing_payload, root_manifest, entry_manifest
 from poc.dt_metadata import infer_title_id, load_manifest, persist_manifest_entry
 
 
@@ -104,24 +105,56 @@ def export_save(assets, entry_id, filename, destination):
 def import_save(assets, entry_id, filename, source):
     """Replace selected save."""
     assets = profile_root(Path(assets).expanduser())
-    _, _, _, target = selected_file(assets, entry_id, filename)
+    actual_id, _, _, target = selected_file(assets, entry_id, filename)
     source = Path(source).expanduser()
     if not source.is_file() or source.stat().st_size <= 0:
         raise ValueError("the import image is missing or empty")
     if source.resolve() == target.resolve():
         raise ValueError("the import source and destination are the same file")
-    temporary = target.with_name(target.name + ".import.tmp")
-    shutil.copyfile(source, temporary)
+    # Stage in the same directory so replacement is atomic. Retain the previous
+    # payload and both manifest files until validation and persistence succeed.
+    manifests = (root_manifest(assets), entry_manifest(assets, actual_id))
+    snapshots = {p: p.read_bytes() if p.exists() else None for p in manifests}
+    directory = Path(tempfile.mkdtemp(prefix=".vicehex-import-", dir=target.parent))
+    keep_recovery = False
     try:
+        temporary = directory / "incoming"
+        backup = directory / "previous"
+        shutil.copyfile(source, temporary)
+        shutil.copyfile(target, backup)
         with temporary.open("r+b") as stream:
             os.fsync(stream.fileno())
         os.replace(temporary, target)
-        actual_id, entry = load_manifest(assets, entry_id)
-        persist_manifest_entry(assets, actual_id, entry)
-        return public_entry(actual_id, entry)
+        try:
+            actual_id, entry = load_manifest(assets, entry_id)
+            persist_manifest_entry(assets, actual_id, entry)
+            result = public_entry(actual_id, entry)
+        except Exception:
+            # Restore the prior payload and any partially updated manifests.
+            # This handles ordinary exceptions, not power loss or process death.
+            try:
+                # Keep the backup until *all* rollback steps succeed.
+                shutil.copyfile(backup, temporary)
+                os.replace(temporary, target)
+                for path, content in snapshots.items():
+                    if content is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+                            staged = Path(stream.name)
+                            stream.write(content)
+                        try:
+                            os.replace(staged, path)
+                        finally:
+                            staged.unlink(missing_ok=True)
+            except Exception as rollback_error:
+                keep_recovery = True
+                raise RuntimeError("Import rollback failed; previous payload retained in " + str(directory)) from rollback_error
+            raise
+        return result
     finally:
-        if temporary.exists():
-            temporary.unlink()
+        if not keep_recovery:
+            shutil.rmtree(directory, ignore_errors=True)
 
 
 def main():
