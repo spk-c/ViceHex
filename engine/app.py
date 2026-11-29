@@ -1922,6 +1922,24 @@ class H(BaseHTTPRequestHandler):
             # For edit requests the first 4 bytes encode the length of UTF-8 JSON
             # metadata. This avoids HTTP header limits for large edit sets.
             max_meta = 1024 * 1024
+            if path in ('/api/offline/wardrobe/list','/api/offline/wardrobe/import'):
+                if not 6 <= n <= 2 * offline_save.MAX_SIZE + 4:
+                    return self._reject_post(413, 'invalid_size')
+                size, = struct.unpack('<I', self.rfile.read(4))
+                if not 0 < size <= offline_save.MAX_SIZE or not 0 < n-4-size <= offline_save.MAX_SIZE:
+                    return self._reject_post(400, 'invalid_size')
+                first, second = self.rfile.read(size), self.rfile.read(n-4-size)
+                if len(first)!=size or len(second)!=n-4-size:
+                    raise ValueError('incomplete file')
+                character=self.headers.get('X-ViceHex-Character')
+                item=None
+                if path.endswith('/import'):
+                    item=self.headers.get('X-ViceHex-Item')
+                    if (not item or self.headers.get('X-ViceHex-Target-Sha')!=offline_save.sha(first)
+                            or self.headers.get('X-ViceHex-Donor-Sha')!=offline_save.sha(second)):
+                        raise ValueError('Missing or stale wardrobe preview')
+                out, report=offline_save.wardrobe_transfer(first,second,character,item)
+                return self._send(200, {'report':report, **({'output':base64.b64encode(out).decode('ascii')} if out is not None else {})})
             if path == '/api/offline/compare':
                 if not 6 <= n <= 2 * offline_save.MAX_SIZE + 4:
                     return self._reject_post(413, 'invalid_size')
@@ -2068,6 +2086,8 @@ class H(BaseHTTPRequestHandler):
             path = self.path.split('?')[0]
             if OFFLINE_ONLY and path in ('/api/offline/victory/slots', '/api/offline/victory/extract', '/api/offline/victory/chives', '/api/offline/victory/compare', '/api/offline/victory/convert', '/api/offline/victory/replace', '/api/offline/victory/ps5-to-victory'):
                 return self._victory_post(path)
+            if OFFLINE_ONLY and path in ('/api/offline/wardrobe/list','/api/offline/wardrobe/import'):
+                return self._offline_post(path)
             if path in ('/api/offline/inspect', '/api/offline/edit', '/api/offline/probe', '/api/offline/compare'):
                 return self._offline_post(path)
             if OFFLINE_ONLY and path in ('/api/offline/import', '/api/offline/import-archive'):

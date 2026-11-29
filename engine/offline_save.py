@@ -298,6 +298,12 @@ def compare_files(before, after, codec_path=None, section=None, provider=None):
     law = 0x138c815f
     result["scriptLaw"] = {"beforePresent": law in sa, "afterPresent": law in sb,
                            "identical": sa[law][1] == sb[law][1] if law in sa and law in sb else None}
+    if section and section.lower() in ('9653b39d','e20d2759','20c37cf5'):
+        import appearance_editor
+        result['appearance'] = appearance_editor.compare(a,b)
+        result['appearanceSections'] = [
+            {'section':f'{k:08x}','identical':sa[k][1]==sb[k][1] if k in sa and k in sb else None}
+            for k in (0x9653b39d,0xe20d2759,0x20c37cf5)]
     result["inputFormats"] = [kind(before), kind(after)]
     result["inputSha256"] = [sha(before), sha(after)]
     result["note"] = "Read-only positional comparison. Array reordering can cause apparent changes. No runtime cheat effect is inferred."
@@ -412,3 +418,33 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def wardrobe_transfer(target, donor, character, item=None, provider=None):
+    """List or import a single donor garment, preserving the target format."""
+    import wardrobe
+    if character not in ('lucia','jason'):
+        raise ValueError('Invalid character')
+    fmt=kind(target)
+    if fmt=='ASAV' or kind(donor)=='ASAV':
+        provider=provider or codec()
+    a=decode(target,provider=provider)
+    b=decode(donor,provider=provider)
+    options=wardrobe.donor_options(a,b,character)
+    report={'character':character,'targetSha256':sha(target),'donorSha256':sha(donor),
+            'format':fmt,'options':options}
+    if item is None:return None,report
+    if not isinstance(item,str) or not any(r['id']==item for r in options):
+        raise ValueError('Unsupported garment selection')
+    changed=wardrobe.import_one(a,b,character,int(item,16))
+    before,after=validate_plain(a),validate_plain(changed)
+    if before.keys()!=after.keys() or any(before[k][1]!=after[k][1] for k in before if k!=money.SEC_INV):
+        raise ValueError('Unexpected changed section')
+    if fmt=='ASAV':
+        out,ok=provider.encrypt_save(changed,target,log=lambda _:None)
+        if not ok or kind(out)!='ASAV' or not same_template_identity(out,target) or decode(out,provider=provider)!=changed:
+            raise ValueError('ASAV wardrobe round-trip failed')
+    else:
+        out=changed
+    report.update(verified=True,item=item,outputSha256=sha(out))
+    return out,report

@@ -1071,7 +1071,7 @@
     const rows=options.filter(r=>r.character===c.key), draft=draftOf(s.file).wardrobe?.[c.key];
     return `<details class="vehicle-inspector" ${draft?'open':''}><summary>Experimental wardrobe variants (${rows.length})</summary><p class="note">Only one inactive outfit edit per character. Both garments must already be owned and observed in saved outfits with the same family, slot and state. No new clothing is unlocked.</p>
       ${rows.length ? rows.map(r=>`<label class="wardrobe-option"><span>${esc(r.label)}<small>Outfit ${esc(r.outfit)}</small></span><select data-wardrobe-character="${esc(c.key)}" data-wardrobe-outfit="${esc(r.outfit)}" data-wardrobe-index="${r.kitIndex}" ${running()?'disabled':''}><option value="">Keep original</option>${r.choices.map(ch=>`<option value="${esc(ch.id)}" ${draft?.outfit===r.outfit&&draft?.kitIndex===r.kitIndex&&draft?.newKit===ch.id?'selected':''}>${esc(ch.label)}</option>`).join('')}</select></label>`).join(''):'<p class="note">No supported garment variants.</p>'}
-      <p class="note">Import missing garments from a compatible reference save using tools/import_wardrobe.py in the source distribution.</p></details>`;
+      <p class="note">Import missing garments from a compatible reference save in the Local files workspace (offline mode only).</p></details>`;
   }
   function onWardrobe(el) {
     const s=slotOf(S.slot);if(!s)return;

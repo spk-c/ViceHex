@@ -25,10 +25,18 @@
 <label for="edits">Edit instructions (JSON)</label><textarea id="edits" rows="9" spellcheck="false">{}</textarea>
 <label for="format">Export format</label><select id="format"><option value="">Same as original</option><option value="JSAV">Decrypted JSAV</option></select>
 <button id="export" disabled>Verify and download copy</button><button id="manifest" disabled>Download verification report</button></section>
+<section id="wardrobe-import" hidden><h2>Wardrobe import (experimental)</h2>
+<p>Use the target save selected above and a compatible donor save from the same character. Only supported missing garment variants are offered. The downloaded copy preserves the target format; neither source is changed. Pending JSON edits are not included. In-game availability is unverified.</p>
+<label for="wardrobe-donor">Reference save (inner ASAV or JSAV)</label><input id="wardrobe-donor" type="file">
+<label for="wardrobe-character">Character</label><select id="wardrobe-character"><option value="lucia">Lucia</option><option value="jason">Jason</option></select>
+<button id="wardrobe-list" disabled>Find missing garments</button>
+<label for="wardrobe-item">Compatible garment</label><select id="wardrobe-item"><option value="">Select a garment</option></select>
+<button id="wardrobe-export" disabled>Import garment &amp; download verified copy</button>
+<p id="wardrobe-status" role="status" aria-live="polite"></p></section>
 <section><h2>3. Compare two saves (read-only)</h2>
 <p>The file selected above is the baseline. Select a second inner ASAV or JSAV; compare all sections or one known section. An identical ScriptLaw block does not prove a runtime cheat effect.</p>
 <label for="compare-file">Second save</label><input id="compare-file" type="file">
-<label for="compare-section">Section filter</label><select id="compare-section"><option value="">All sections</option><option value="138c815f">ScriptLaw</option><option value="d3f59a5e">Inventory</option><option value="0635cbd9">Statistics</option></select>
+<label for="compare-section">Section filter</label><select id="compare-section"><option value="">All sections</option><option value="138c815f">ScriptLaw</option><option value="d3f59a5e">Inventory</option><option value="9653b39d">Character appearance / outfits</option><option value="e20d2759">ScriptOutfits</option><option value="20c37cf5">ScriptAppearanceDirector</option><option value="0635cbd9">Statistics</option></select>
 <button id="compare" disabled>Compare saves</button><button id="compare-download" disabled>Download comparison JSON</button>
 <p id="compare-summary" role="status" aria-live="polite"></p><pre id="compare-result"></pre></section>
 <section id="victory-tools" hidden><h2>4. Xbox / VIctory profile</h2>

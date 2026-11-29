@@ -2,6 +2,9 @@
 
 ## 1.38.1 (preview)
 
+- Integrate experimental donor garment preview and verified same-format export into the offline Local files workspace; bind exports to both preview digests.
+- Add focused read-only appearance comparison filters, including outfit/cached kit changes and makeup hashes. No hairstyle or beard writer without evidence.
+
 - Add experimental owned garment variants in inactive saved outfits, matching character, family, slot and state; leave active outfit and script mirrors unchanged.
 - Add source-only offline donor garment import with matching MasterVersion and registered wardrobe validation, new-file-only output, four regression tests and four browser checks.
 

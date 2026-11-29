@@ -1,7 +1,7 @@
 'use strict';
 const byId = id => document.getElementById(id);
 let file = null, inspected = null, report = null, busy = false, comparison = null;
-let victoryBase = null, victoryBusy = false, ps5Base = null;
+let victoryBase = null, victoryBusy = false, ps5Base = null, wardrobePreview = null;
 const victoryIds = ['victory-local','victory-zip','victory-slot','victory-load','victory-visual','victory-backup','victory-export','victory-compare','victory-convert','victory-extract','victory-template','victory-chives','victory-replacement'];
 function controls() {
   const blocked = busy || victoryBusy;
@@ -16,11 +16,12 @@ function controls() {
   byId('manifest').disabled = !report || blocked;
   byId('file').disabled = blocked;
   victoryControls();
+  wardrobeControls();
 }
 function status(text) { byId('status').textContent = text; }
 function choose(next) {
   if (busy) return;
-  file = null; inspected = null; report = null; clearComparison();
+  file = null; inspected = null; report = null; clearComparison(); clearWardrobe();
   byId('info').textContent = ''; byId('report').textContent = ''; byId('fields').replaceChildren();
   byId('edits').value = '{}'; byId('early').checked = false;
   if (next && next.size > 0 && next.size <= 64 * 1024 * 1024) {
@@ -132,6 +133,46 @@ async function run(action) {
 byId('inspect').onclick = () => run('inspect');
 byId('probe').onclick = () => run('probe');
 byId('export').onclick = () => run('edit');
+function clearWardrobe() {
+  wardrobePreview=null;
+  byId('wardrobe-item').replaceChildren(new Option('Select a garment',''));
+  byId('wardrobe-status').textContent='';
+}
+function wardrobeControls() {
+  const block=busy||victoryBusy;
+  for(const id of ['wardrobe-donor','wardrobe-character','wardrobe-item'])byId(id).disabled=block;
+  byId('wardrobe-list').disabled=block||!file||!byId('wardrobe-donor').files.length;
+  byId('wardrobe-export').disabled=block||!wardrobePreview||!byId('wardrobe-item').value;
+}
+for(const id of ['wardrobe-donor','wardrobe-character'])byId(id).addEventListener('change',()=>{clearWardrobe();controls();});
+byId('wardrobe-item').addEventListener('change',controls);
+async function wardrobeAction(importing) {
+  const donor=byId('wardrobe-donor').files[0], character=byId('wardrobe-character').value;
+  if(!file||!donor||busy||victoryBusy||importing&&(!wardrobePreview||!byId('wardrobe-item').value))return;
+  if(donor.size<1||donor.size>64*1024*1024){byId('wardrobe-status').textContent='Choose a reference save up to 64 MiB.';return;}
+  if(!importing)clearWardrobe();
+  const headers={'Content-Type':'application/octet-stream','X-ViceHex-Character':character};
+  if(importing)Object.assign(headers,{'X-ViceHex-Item':byId('wardrobe-item').value,'X-ViceHex-Target-Sha':wardrobePreview.targetSha256,'X-ViceHex-Donor-Sha':wardrobePreview.donorSha256});
+  busy=true;controls();byId('wardrobe-status').textContent='Checking locally…';
+  try {
+    const response=await fetch('/api/offline/wardrobe/'+(importing?'import':'list'),{method:'POST',headers,body:pair(file,donor)});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.detail||result.error||'Wardrobe import failed');
+    if(importing){
+      if(!result.report?.verified||typeof result.output!=='string')throw new Error('Unverified output');
+      download(Uint8Array.from(atob(result.output),c=>c.charCodeAt(0)),'ViceHex-wardrobe.'+result.report.format.toLowerCase());
+      byId('wardrobe-status').textContent='Verified copy downloaded. Originals unchanged. Test in-game.';
+    }else{
+      wardrobePreview=result.report;
+      byId('wardrobe-item').replaceChildren(new Option('Select a garment',''),...wardrobePreview.options.map(r=>new Option(r.name+' · '+r.id,r.id)));
+      byId('wardrobe-status').textContent=wardrobePreview.options.length+' compatible missing garments.';
+    }
+  }catch(e){byId('wardrobe-status').textContent=e.message;}
+  finally{busy=false;controls();}
+}
+byId('wardrobe-list').onclick=()=>wardrobeAction(false);
+byId('wardrobe-export').onclick=()=>wardrobeAction(true);
+
 function clearComparison() {
   comparison = null;
   byId('compare-summary').textContent = '';
@@ -247,7 +288,7 @@ byId('victory-extract').onclick=()=>victoryAction(async()=>{
 });
 for(const id of ['victory-slot','victory-template','victory-chives','victory-replacement','file']) byId(id).addEventListener('change',victoryControls);
 drop.addEventListener('drop',victoryControls);
-fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('victory-tools').hidden=false;victoryControls();}}).catch(()=>{});
+fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('victory-tools').hidden=false;byId('wardrobe-import').hidden=false;controls();}}).catch(()=>{});
 
 function ps5Controls() {
   const blocked = busy || victoryBusy;

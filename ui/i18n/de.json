@@ -3,7 +3,7 @@
 "Only one inactive outfit edit per character. Both garments must already be owned and observed in saved outfits with the same family, slot and state. No new clothing is unlocked.": "Nur eine inaktive Outfit-Änderung pro Charakter. Beide Kleidungsstücke müssen bereits vorhanden sein und in gespeicherten Outfits mit gleicher Kategorie, Slot und Zustand vorkommen. Keine neue Kleidung wird freigeschaltet.",
 "Keep original": "Original behalten",
 "No supported garment variants.": "Keine unterstützten Kleidungsvarianten.",
-"Import missing garments from a compatible reference save using tools/import_wardrobe.py in the source distribution.": "Fehlende Kleidung aus einem kompatiblen Referenzspielstand über tools/import_wardrobe.py im Quellcode importieren.",
+"Import missing garments from a compatible reference save in the Local files workspace (offline mode only).": "Fehlende Kleidung aus einem kompatiblen Referenzspielstand im lokalen Dateibereich importieren (nur Offline-Modus).",
 "The wardrobe layout could not be validated.": "Die Kleiderschrankstruktur konnte nicht validiert werden.",
 "Consumables & tools": "Verbrauchsgüter und Werkzeuge",
 "Edit supported existing quantities, or add missing pocket items and a parachute when the other character has a matching registered entry. Limits are observed quantities, not proven capacities. Keep an untouched backup; not tested in-game.": "Unterstützte Mengen bearbeiten oder fehlende Taschenartikel und einen Fallschirm ergänzen, wenn der andere Charakter einen passenden registrierten Eintrag besitzt. Grenzen entsprechen beobachteten Mengen, nicht bestätigten Kapazitäten. Unveränderte Sicherung behalten; nicht im Spiel getestet.",

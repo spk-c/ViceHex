@@ -43,7 +43,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] Verify save/reload persistence and additional vehicle models on PS5; identify paint, tuning and model-specific references.
 - [x] Character appearance: saved outfit/kit inspection and experimental dirt/sweat reset (18 decoded character occurrences verified in memory).
 - [x] Experimental same-family owned garment substitutions in inactive outfits and source-only donor garment import (nine substitutions and two imports verified in RAM).
-- [ ] Validate cleaning, outfit variants and donor clothing in-game; establish active outfit switching, hairstyle, makeup and broader ownership rules from controlled saves.
+- [x] Local files wardrobe donor preview and verified same-format export; focused appearance comparison for controlled haircut/makeup research.
+- [ ] Validate cleaning, outfit variants and donor clothing in-game; establish active outfit switching, hairstyle, beard, makeup and broader ownership rules from controlled saves.
 - [x] Experimental paired spawn-position relocation and read-only faction/law heat counts (eight decoded save round trips in memory).
 - [ ] Validate loading at known safe coordinates and collect nonzero heat samples before enabling heat changes.
 

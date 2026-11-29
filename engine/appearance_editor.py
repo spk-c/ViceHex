@@ -182,3 +182,38 @@ def apply(b, changes):
         raise
     except (money.SaveError,ValueError,TypeError,KeyError,IndexError,OverflowError,je.PathError) as e:
         raise fl.FeatureError('appearance_layout') from e
+
+
+def compare(before, after):
+    """Bounded, read-only character appearance summary; not a haircut recipe."""
+    from collections import Counter
+    old=read(before)['characters']
+    new=read(after)['characters']
+    if not old or not new:
+        return {'supported':False,'characters':[]}
+    result=[]
+    for a,b in zip(old,new):
+        if a['key']!=b['key']:
+            return {'supported':False,'characters':[]}
+        def multiset(rows,fields):
+            return Counter(tuple(r.get(k) for k in fields) for r in rows)
+        def delta(x,y,fields):
+            p,q=multiset(x,fields),multiset(y,fields)
+            return {'added':[dict(zip(fields,t),count=n) for t,n in sorted((q-p).items())],
+                    'removed':[dict(zip(fields,t),count=n) for t,n in sorted((p-q).items())]}
+        slots=[]
+        byid={r['id']:r for r in b['outfits']}
+        if set(byid)!={r['id'] for r in a['outfits']}:
+            return {'supported':False,'characters':[]}
+        for r in a['outfits']:
+            d=delta(r['kits'],byid[r['id']]['kits'],('kit','state'))
+            if d['added'] or d['removed']:
+                slots.append(dict(d,outfit=r['id']))
+        result.append({'character':a['key'],'activeBefore':a['active'],'activeAfter':b['active'],
+                       'preferredBefore':a['preferred'],'preferredAfter':b['preferred'],
+                       'makeupBefore':a['makeup'],'makeupAfter':b['makeup'],
+                       'cachedKits':delta(a['cachedKits'],b['cachedKits'],('kit','category','preset')),
+                       'changedOutfits':slots,
+                       'values':{k:{'before':a['values'][k],'after':b['values'][k]}
+                                 for k in a['values'] if a['values'][k]!=b['values'][k]}})
+    return {'supported':True,'characters':result,'note':'Stored hashes only; no hairstyle, beard or makeup semantics inferred.'}

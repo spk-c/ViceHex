@@ -27,3 +27,13 @@ Then use a hash from that listing and a NEW file path:
 python tools/import_wardrobe.py target.jsav donor.jsav --character lucia --item HASH_FROM_LIST --output edited.jsav
 ```
 Neither source is overwritten. This tool is available in the source distribution, not an integrated donor-file picker in the web panel. Use a disposable story save and verify that the clothing is selectable and persists after saving/reloading before relying on it. Hairstyle, makeup, outfit activation, and arbitrary unlocks remain unimplemented.
+
+## Local wardrobe workflow and appearance comparison
+
+The Local files workspace now exposes the donor garment import in offline mode. Select the target inner ASAV/JSAV, a donor inner ASAV/JSAV, and the same protagonist. The list operation is read-only. Export revalidates the garment and both SHA-256 digests, preserves the target format and (for ASAV) checks its original title/slot identity and decoded round trip. It downloads a new file without editing either source or applying pending JSON edits. ASAV requires the separately supplied verified codec. No console transfer or disk path input is involved. The previous CLI remains available.
+
+The nine local decoded saves contain 197 distinct saved/cached kit hashes. The local NotHGM hash database lookup did not identify a defensible hair, beard or makeup variant among them. All 18 MakeupKit entries have zero kit and state hashes, and WetnessHair is zero. ScriptOutfits (e20d2759) and ScriptAppearanceDirector (20c37cf5) are related sections; neither provides a verified haircut recipe in this corpus. No haircut, beard or makeup writer has been enabled.
+
+The read-only Compare two saves view now offers PlayerAppearance, ScriptOutfits and ScriptAppearanceDirector filters. It reports per-character active/preferred slot hashes, makeup before/after, cached kit multiset changes, outfit kit multiset changes by slot ID and changed named dirt/wetness values, plus byte-identity checks for the three sections. Use an isolated before/after pair with just one haircut, beard trim or makeup change, preferably in the same free-roam location. Hash differences are evidence for research, not a proof of semantics.
+
+Three added regression tests cover JSAV, synthetic ASAV v1/v2 round trips, rejected selections, local HTTP preview/import, stale digest rejection, offline-mode gating and appearance comparison. The four viewport browser checks exercise the preview, export selection and invalidation on character change with mocked API responses. No real ASAV import or in-game clothing availability test was performed in this phase.
