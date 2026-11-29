@@ -1,10 +1,12 @@
 # ViceHex roadmap
 
-This is a public, community-driven roadmap, not a delivery guarantee. ViceHex targets GTA VI story-mode saves on PS5. We do not claim GTA Online support or permanent god mode.
+This is a public, community-driven roadmap, not a delivery guarantee. ViceHex targets GTA VI story-mode saves on PS5, Xbox, VIctory and Whiplash (local Xbox-format support in development preview). We do not claim GTA Online support or permanent god mode.
 
 ## Available now (public beta)
 
 - [x] Local web editor, documented PS5 transfer workflow and backup support.
+- [x] Local Xbox-format ASAV v2 editing and PS5-to-Xbox template conversion in development.
+- [ ] Integrate and release VIctory / Whiplash profile ZIP editing and PS5 conversion workflows; validate additional game versions and profiles.
 - [x] Money, weapons, ammunition, stats and supported story-progress edits.
 - [x] Offline inspection of already-decrypted JSAV files.
 - [x] Experimental local file workspace and CLI for JSAV edits and optional verified external ASAV codec.
