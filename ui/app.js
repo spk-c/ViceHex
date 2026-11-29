@@ -227,9 +227,13 @@
     const jobKey = job.id + ':' + job.status;
     const sig = slotsSig(st);
     if (sig !== S.sig) {                         // new download: forget per-save data
-      S.sig = sig; S.detail = {}; S.stats = {}; S.comp = {}; S.world = {}; S.sd = {}; S.stuntSel = {}; S.stuntKeys = {}; S.drafts = {};
       const slots = sortedSlots(st);
-      S.slot = slots.length ? slots[0].file : null;
+      const old = S.state;
+      const sameWorkspace = st.offlineOnly && old?.offlineOnly && old.entryId === st.entryId;
+      const drafts = sameWorkspace ? S.drafts : {};
+      S.sig = sig; S.detail = {}; S.stats = {}; S.comp = {}; S.world = {}; S.sd = {}; S.stuntSel = {}; S.stuntKeys = {};
+      S.drafts = Object.fromEntries(slots.filter(x => drafts[x.file]).map(x => [x.file, drafts[x.file]]));
+      if (!sameWorkspace || !slots.some(x => x.file === S.slot)) S.slot = slots.length ? slots[0].file : null;
     }
     S.state = st;
     if (prevJob && prevJob !== jobKey && job.status === 'done') jobDone(job);
@@ -270,7 +274,10 @@
                  patch: 'Edits saved. Send the save back when you’re done.',
                  restore: 'Originals are back in place. Send them to the PS5 to undo your edits.', upload: 'Save sent to the PS5.'}[job.kind];
     if (S.state?.offlineOnly && job.kind === 'patch') passed('Edits verified', 'Ready to download the local copy');
-    else if (S.state?.offlineOnly && job.kind === 'restore') toast('Original restored locally.');
+    else if (S.state?.offlineOnly && job.kind === 'restore') {
+      if (job.slotFile) delete S.drafts[job.slotFile]; else S.drafts = {};
+      toast('Original restored locally.');
+    }
     else if (job.kind === 'patch') passed('Edits saved', 'Ready to send back to your PS5');
     else if (job.kind === 'upload') passed('Save delivered', 'Load it in GTA VI to check your changes');
     else if (msg) toast(msg);
@@ -282,7 +289,7 @@
     try {
       const st = await api('/api/state');
       S.failures = 0; S.offline = false;
-      onState(st);
+      if (!S.importBusy) onState(st);
     } catch {
       if (++S.failures >= 3) { S.offline = true; renderStatus(); }
     } finally {
@@ -382,7 +389,7 @@
     const key = [view, view === 'credits' ? flowView(st) : '', st.console?.host, st.paired, st.hasSession, S.sig, st.readyToUpload,
       view === 'edit' ? [S.slot, S.tab, S.detail[S.slot] ? 1 : 0, S.stats[S.slot] ? 1 : 0, s?.modified, JSON.stringify(s?.applied || null)].join(',') : '',
       view === 'connect' ? [S.searching, JSON.stringify(S.consoles)].join(',') : '',
-      view === 'send' ? [job.kind === 'upload' && job.stage === 'uploaded', (st.slots || []).map(x => x.modified).join(''),
+      view === 'send' ? [job.status, job.kind === 'upload' && job.stage === 'uploaded', (st.slots || []).map(x => x.modified + ':' + (x.outputSha256 || '')).join(','),
         (st.users || []).map(u => u.id).join(' '), S.sendTo || ''].join(',') : '',
       ['signin', 'pair', 'download'].includes(view) ? signinKey(st) : ''].join('|');
     if (key === S.mainKey) return;
@@ -431,14 +438,14 @@
 
   function viewConnect() {
     if (S.state.offlineOnly) return `
-      <section class="title-card"><span class="chip">Offline workspace</span><h1>Import a story save</h1>
-      <p>Open an exported inner JSAV or ASAV file. Original files are never overwritten, and no console or cloud connection is used.</p></section>
+      <section class="title-card"><span class="chip">Offline workspace</span><h1>Import story saves</h1>
+      <p>Open up to 16 exported inner JSAV or ASAV files (256 MiB input + decoded data total). Original files are never overwritten, and no console or cloud connection is used.</p></section>
       <div class="panel stack">
-        <label id="offline-drop" for="offline-file" class="btn">Drop a save here or browse</label>
-        <input id="offline-file" type="file" aria-label="Select a local save">
+        <label id="offline-drop" for="offline-file" class="btn">Drop saves here or browse</label>
+        <input id="offline-file" type="file" multiple aria-label="Select local saves">
         <p class="note">ASAV requires the verified optional codec. Outer PS5 containers are not supported. For JSON inspection, use the <a href="/offline.html">advanced file tools</a>.</p>
         <p id="offline-import-status" role="status" aria-live="polite"></p>
-        ${S.state.hasSession ? '<button class="btn" data-act="go" data-view="edit">Return to current save</button>' : ''}
+        ${S.state.hasSession ? '<button class="btn" data-act="go" data-view="edit">Return to workspace</button>' : ''}
       </div>`;
     const list = S.consoles, found = !!list?.length;
     return `
@@ -586,6 +593,7 @@
   }
 
   function sortedSlots(st) {
+    if (st.offlineOnly) return [...(st.slots || [])];
     return [...(st.slots || [])].sort((a, b) => (b.file === 'sdimg_sce_sdmemory') - (a.file === 'sdimg_sce_sdmemory') || b.file.localeCompare(a.file));
   }
 
@@ -1869,15 +1877,19 @@
     if (st.offlineOnly) {
       const s = slotOf(S.slot);
       if (!s) return empty('Import a save first.', 'save');
-      return `<section class="title-card"><span class="chip">Local export</span><h1>Download your save</h1>
-        <p>The original remains unchanged. Export the verified edited copy in its original format before closing ViceHex: the workspace is held in memory. This does not write anything to your PS5.</p></section>
-        <div class="panel stack"><p data-no-i18n>${esc(missionName(s))} · ${esc(s.format)}</p>
-          <p>Original SHA-256: <code data-no-i18n>${esc(s.originalSha256)}</code></p>
-          ${s.outputSha256 ? `<p>Export SHA-256: <code data-no-i18n>${esc(s.outputSha256)}</code></p>` : ''}
-          <div class="row"><button class="btn primary" data-act="offline-export" ${running() || !s.modified ? 'disabled' : ''}>${ic('download')}Download edited copy</button>
-          <button class="btn" data-act="offline-backup" ${running() ? 'disabled' : ''}>${ic('save')}Download original backup</button>
-          <button class="btn" data-act="go" data-view="edit">Edit more</button>
-          <button class="btn danger" data-act="restore" ${running() || !s.modified ? 'disabled' : ''}>Undo saved edits</button></div>
+      return `<section class="title-card"><span class="chip">Local export</span><h1>Download your saves</h1>
+        <p>Originals remain unchanged. Download verified copies before closing ViceHex: the workspace is held in memory. This does not write anything to your PS5.</p></section>
+        <div class="panel stack">
+          <div class="row"><button class="btn primary" data-act="offline-archive" ${running() ? 'disabled' : ''}>${ic('download')}Download all current files (ZIP)</button>
+          <button class="btn" data-act="offline-archive-original" ${running() ? 'disabled' : ''}>Download all originals (ZIP)</button>
+          <button class="btn" data-act="go" data-view="edit">Edit more</button></div>
+          ${sortedSlots(st).map(x => `<div class="field"><div class="name"><span data-no-i18n>${esc(missionName(x))}</span> · ${esc(x.format)}${x.modified ? ' · Edited' : ''}
+          <span class="help">Original SHA-256: <code data-no-i18n>${esc(x.originalSha256)}</code></span>
+          ${x.outputSha256 ? `<span class="help">Export SHA-256: <code data-no-i18n>${esc(x.outputSha256)}</code></span>` : ''}</div>
+          <div class="inputs"><button class="btn primary small" data-act="offline-export" data-file="${esc(x.file)}" ${running() || !x.modified ? 'disabled' : ''}>Edited copy</button>
+          <button class="btn small" data-act="offline-backup" data-file="${esc(x.file)}" ${running() ? 'disabled' : ''}>Original</button>
+          <button class="btn small" data-act="offline-restore" data-file="${esc(x.file)}" ${running() || !x.modified ? 'disabled' : ''}>Undo</button>
+          <button class="btn small" data-act="offline-remove" data-file="${esc(x.file)}" ${running() ? 'disabled' : ''}>Remove</button></div></div>`).join('')}
           ${jobBox('restore patch')}</div>`;
     }
     const job = st.job || {};
@@ -2258,33 +2270,40 @@
     total.value = toDisplay(sum, unit);
   }
 
-  async function importOfflineFile(file) {
-    if (!file || !S.state?.offlineOnly || S.importBusy) return;
-    if (file.size < 1 || file.size > 64 * 1024 * 1024) { toast('Choose a file up to 64 MiB.', 'error'); return; }
-    if (S.state.hasSession && !confirm('Replace the current workspace? Download any edited copy first.')) return;
+  async function importOfflineFiles(files) {
+    if (!files.length || !S.state?.offlineOnly || S.importBusy || running()) return;
     S.importBusy = true;
-    const msg = $('#offline-import-status'); if (msg) msg.textContent = 'Validating save locally…';
+    const msg = $('#offline-import-status'); if (msg) msg.textContent = 'Validating saves locally…';
+    const errors = []; let imported = 0;
     try {
-      const response = await fetch('/api/offline/import', {method:'POST',
-        headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)}, body:file});
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || data.error || 'Import failed');
-      S.manualView = null; S.tab = 'overview'; S.mainKey = ''; onState(data);
-    } catch (e) { if (msg) msg.textContent = e.message; toast(e.message, 'error'); }
-    finally { S.importBusy = false; }
+      for (const file of files) {
+        try {
+          if (file.size < 1 || file.size > 64 * 1024 * 1024) throw new Error('Choose a file up to 64 MiB.');
+          const response = await fetch('/api/offline/import', {method:'POST',
+            headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)}, body:file});
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || data.error || 'Import failed');
+          imported++;
+        } catch (e) { errors.push(file.name + ': ' + e.message); }
+      }
+      if (imported) { const latest = await api('/api/state'); S.manualView = null; S.tab = 'overview'; S.mainKey = ''; onState(latest); }
+      const result = 'Imported ' + imported + ' of ' + files.length + ' files.' + (errors.length ? ' ' + errors.join('; ') : '');
+      if (msg?.isConnected) msg.textContent = result;
+      toast(result, errors.length ? 'error' : undefined);
+    } catch (e) { toast(e.message || 'Import status unavailable.', 'error'); } finally { S.importBusy = false; }
   }
-  document.addEventListener('change', e => { if (e.target.id === 'offline-file') importOfflineFile(e.target.files[0]); });
+  document.addEventListener('change', e => { if (e.target.id === 'offline-file') importOfflineFiles(Array.from(e.target.files)); });
   document.addEventListener('dragover', e => { if (e.target.closest?.('#offline-drop')) e.preventDefault(); });
   document.addEventListener('drop', e => {
     if (!e.target.closest?.('#offline-drop')) return;
-    e.preventDefault(); importOfflineFile(e.dataTransfer.files[0]);
+    e.preventDefault(); importOfflineFiles(Array.from(e.dataTransfer.files));
   });
 
   // ------------------------------------------------------------ events
   document.addEventListener('toggle', e => { const k = e.target?.dataset?.keep; if (k) S.keep[k] = e.target.open; }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || S.importBusy) return;
     const a = b.dataset.act;
     if (a === 'deleted') { S.deleted = b.checked; const up = $('[data-act="upload"]'); if (up) up.disabled = !(S.deleted && !running()); return; }
     if (a === 'pick-exp') { S.compExp[S.slot] = b.checked; return; }
@@ -2320,8 +2339,27 @@
     if (a === 'download') { act('/api/download'); return; }
     if (a === 'choose-account') { act('/api/choose-account', {owner: b.dataset.owner}); return; }
     if (a === 'cancel') { act('/api/cancel'); return; }
+    if (a === 'offline-archive' || a === 'offline-archive-original') {
+      const original = a === 'offline-archive-original';
+      // Navigate only to the fixed, local download endpoint.
+      fetch('/api/offline/archive' + (original ? '?original=1' : ''), {cache:'no-store'}).then(async response => {
+        if (!response.ok) throw new Error('Archive export failed');
+        const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
+        if (!url.startsWith('blob:')) { URL.revokeObjectURL(url); throw new Error('Invalid download URL'); }
+        link.href = url; link.download = original ? 'ViceHex-originals.zip' : 'ViceHex-current.zip';
+        link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }).catch(e => toast(e.message, 'error'));
+      return;
+    }
+    if (a === 'offline-remove' || a === 'offline-restore') {
+      const slot = slotOf(b.dataset.file); if (!slot) return;
+      if (!confirm(a === 'offline-remove' ? 'Remove this file and its workspace edits? Download a copy first.' : 'Undo saved edits to this file only?')) return;
+      const path = a === 'offline-remove' ? '/api/offline/remove' : '/api/restore';
+      act(path, {file:slot.file}, out => { if (a === 'offline-remove') { delete S.drafts[slot.file]; onState(out); } });
+      return;
+    }
     if (a === 'offline-export' || a === 'offline-backup') {
-      const slot = slotOf(S.slot); if (!slot) return;
+      const slot = slotOf(b.dataset.file || S.slot); if (!slot) return;
       const original = a === 'offline-backup';
       fetch('/api/offline/export?file=' + encodeURIComponent(slot.file) + (original ? '&original=1' : ''), {cache:'no-store'}).then(async response => {
         if (!response.ok) throw new Error('Export failed');
@@ -2578,7 +2616,7 @@
       const none = !d.money.length && !d.ammo.length && !d.stats.length && !Object.keys(d.world).length && !d.raw.length && !compCount(d.completion, s.file) && !gunCount(d.guns);
       if (none && !s.modified) return;
       if (none) {
-        if (confirm(T('You removed every edit for this save. Put its original back instead?'))) act('/api/restore', {}, () => { S.drafts = {}; });
+        if (confirm(T('You removed every edit for this save. Put its original back instead?'))) act('/api/restore', S.state?.offlineOnly ? {file:s.file} : {}, () => { if (!S.state?.offlineOnly) S.drafts = {}; });
         return;
       }
       if (mustSignIn(S.state)) { goSignIn('edit'); return; }   // the drafts stay here while signing in

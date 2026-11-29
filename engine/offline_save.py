@@ -43,6 +43,39 @@ def kind(data):
     raise ValueError("Unsupported file. Import inner ASAV, JSAV or decoded story JSON; not an outer PS5 container.")
 
 
+def probe(data):
+    """Read-only classification; never decrypt or extract an outer container."""
+    import io
+    import zipfile
+    if not 0 < len(data) <= MAX_SIZE:
+        raise ValueError("Invalid file size (64 MiB limit)")
+    result = {"bytes": len(data), "sha256": sha(data), "editable": False}
+    if data.startswith(b"JSAV"):
+        validate_plain(data)
+        result.update(format="JSAV", editable=True)
+    elif data.startswith(b"ASAV"):
+        kind(data)
+        result.update(format="ASAV", needsCodec=True)
+    elif data.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = archive.infolist()
+            if len(members) > 4096:
+                raise ValueError("ZIP contains too many entries")
+            result.update(format="ZIP", members=len(members),
+                          uncompressedBytes=sum(x.file_size for x in members),
+                          encryptedMembers=sum(bool(x.flag_bits & 1) for x in members))
+    elif data.lstrip().startswith(b"{"):
+        if not isinstance(json.loads(data), dict):
+            raise ValueError("Expected JSON object")
+        result.update(format="JSON")
+    elif data.startswith(bytes.fromhex("0200000000000000")) and len(data) % (1024 * 1024) == 0:
+        result.update(format="opaque-v2-candidate",
+                      note="Matches observed outer save-image prefix and size alignment; not a verified format identification.")
+    else:
+        result.update(format="unknown")
+    return result
+
+
 def codec(path=None):
     """Use a separately supplied, exact-version codec; never fetch or execute arbitrary uploads."""
     path = path or os.environ.get(CODEC_ENV)
@@ -182,6 +215,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codec", help="Path to the separately supplied, pinned ASAV codec")
     sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("probe", help="Read-only file classification and SHA-256")
+    s.add_argument("source")
     s = sub.add_parser("inspect")
     s.add_argument("source")
     s = sub.add_parser("edit-copy")
@@ -197,7 +232,9 @@ def main():
     s.add_argument("template", help="Matching original ASAV")
     s.add_argument("destination")
     a = parser.parse_args()
-    if a.command == "inspect":
+    if a.command == "probe":
+        result = probe(read_file(a.source))
+    elif a.command == "inspect":
         result = inspect(read_file(a.source), a.codec)
     elif a.command == "extract":
         data = read_file(a.source)
