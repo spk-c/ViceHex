@@ -1635,10 +1635,15 @@ class H(BaseHTTPRequestHandler):
                 cons = discover()
                 return self._send(200, {'consoles': cons})
             if path == '/api/console':
+                with LOCK:
+                    if JOB['status'] == 'running':
+                        raise Fail('busy')
                 c = probe_host(body['host'])
                 if not c:
                     raise Fail('console_not_found')
                 with LOCK:
+                    if JOB['status'] == 'running':
+                        raise Fail('busy')
                     STATE['console'] = {'host': c['host'], 'name': c['name'], 'hostId': c['hostId'], 'firmware': c['firmware']}
                     CACHE.clear()
                     STATE.update(session=None, slots=[], skipped=[], users=[], readyToUpload=False, user=None, entryId=None)

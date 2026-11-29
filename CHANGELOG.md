@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add synthetic level, character, challenge and meditation round-trip tests.
+- Refuse console changes during jobs; harden transfer frame lengths, echo sequencing and registry allocation bounds; omit raw request-body hex from transfer logs.
+
 - Fix IPv6 loopback binding, URL formatting and strict Host/Origin validation.
 - Repair public-key regeneration when signing with a restored private key.
 - Keep curl response headers separate from response bodies; add offline regression coverage.

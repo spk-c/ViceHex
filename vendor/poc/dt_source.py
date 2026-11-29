@@ -47,6 +47,9 @@ class Tee:
 
 COMMAND_STATE = {"lock": threading.Lock(), "active": False, "sequence": 0}
 POWER_EVENT = threading.Event()
+# Control messages are not save payloads. Bound memory before reading or allocating.
+MAX_CONTROL_BODY = 0x400000 - 1
+MAX_ECHO_BODY = 64 * 1024 * 1024
 
 
 def submit_packet(plaintext):
@@ -303,11 +306,13 @@ def console_info(hardware, product_code, np_env, version_a, version_b, data_addr
 
 
 def recv_body(sock, key, nonce_prefix, sequence, size):
+    if not 0 <= size <= MAX_CONTROL_BODY:
+        raise ValueError("invalid control body size")
     body = bytearray()
     while len(body) < size:
         chunk = recv_record(sock, key, nonce_prefix, sequence)
-        if not chunk:
-            raise ValueError("empty body chunk")
+        if not chunk or len(chunk) > size - len(body):
+            raise ValueError("invalid body chunk length")
         body.extend(chunk)
         sequence += 1
     return bytes(body), sequence
@@ -365,6 +370,8 @@ def send_save_chunks(sock, key, nonce, sequence, file_type, file_id):
 
 def user_registry_value(body):
     user_id, key, value_type, _, size = struct.unpack("<IIIIQ", body)
+    if size > MAX_CONTROL_BODY:
+        raise ValueError("invalid registry value size")
     value = b""
     if key == 0x101 and value_type == 1:
         with closing(sqlite3.connect(METADATA_PATH)) as db:
@@ -463,9 +470,13 @@ def serve_command(sock, oracle_host, oracle_port, prepare_ipv6=None, address_att
         print(f"[cmd] {cmd:#x} sub={sub} version={version:#x} body={size}", flush=True)
         body = b""
         if size and not (cmd == 0x92 and size == 4000000):
+            if size > MAX_CONTROL_BODY:
+                raise ValueError("invalid command body size")
             body = recv_record(sock, recv_key, recv_nonce, recv_sequence)
             recv_sequence += 1
-            print(f"[cmd] body: {body.hex()}", flush=True)
+            if len(body) != size:
+                raise ValueError("command body length mismatch")
+            print(f"[cmd] body ({len(body)} bytes)", flush=True)
         if cmd in (0x91, 0x93):
             if len(body) != 88:
                 raise ValueError("invalid power request length")
@@ -567,12 +578,17 @@ def serve_data(client, oracle_host, oracle_port):
         cmd, sub, version, flags, size = struct.unpack("<BBHIQ", header)
         print(f"[data] cmd={cmd:#x} sub={sub} version={version:#x} body={size}", flush=True)
         if cmd == 0x92:
+            if size > MAX_ECHO_BODY:
+                raise ValueError("invalid echo body size")
             response = struct.pack("<BBHIQ", cmd, sub, version, 0, size)
             send_record(client, send_key, send_nonce, send_sequence, response)
             send_sequence += 1
             remaining = size
             while remaining:
                 chunk = recv_record(client, recv_key, recv_nonce, sequence)
+                if not chunk or len(chunk) > remaining:
+                    raise ValueError("invalid echo chunk length")
+                sequence += 1
                 send_record(client, send_key, send_nonce, send_sequence, chunk)
                 send_sequence += 1
                 remaining -= len(chunk)
@@ -580,7 +596,7 @@ def serve_data(client, oracle_host, oracle_port):
         body = b""
         if size and cmd != 0x92:
             body, sequence = recv_body(client, recv_key, recv_nonce, sequence, size)
-            print(f"[data] body ({len(body)} bytes): {body.hex()}", flush=True)
+            print(f"[data] body ({len(body)} bytes)", flush=True)
         if cmd == 0xA0:
             for result in (0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0):
                 response = struct.pack("<BBHIQ", cmd, sub, version, result, 0)
@@ -615,6 +631,8 @@ def serve_data(client, oracle_host, oracle_port):
         elif cmd == 0xB4:
             key = struct.unpack_from("<I", body)[0]
             value_size = struct.unpack_from("<Q", body, 8)[0]
+            if value_size > MAX_CONTROL_BODY:
+                raise ValueError("invalid group value size")
             value = struct.pack("<I", 1) if key == 0x02020000 else bytes(value_size)
             print(f"[data] GRP5 key={key:#x} size={value_size}", flush=True)
             response = struct.pack("<BBHIQ", cmd, sub, version, 0, 0)
@@ -732,9 +750,14 @@ def main():
                 serve_command(client, args.oracle_host, args.oracle_port, prepare_ipv6, address_attempts)
             except LocalIPv6Unavailable as exc:
                 print("[network] " + json.dumps({"issue": "local_ipv6", "adapter": exc.adapter}), flush=True)
-            except (EOFError, OSError, ValueError) as exc:
+            except (EOFError, OSError, ValueError, struct.error) as exc:
                 print(f"[cmd] session ended: {exc}", flush=True)
-        BUSY.clear()
+            finally:
+                with COMMAND_STATE["lock"]:
+                    COMMAND_STATE["active"] = False
+                    for k in ("sock", "key", "nonce"):
+                        COMMAND_STATE.pop(k, None)
+                BUSY.clear()
         print(f"[tcp] waiting for the next command connection on {args.port}", flush=True)
 
 

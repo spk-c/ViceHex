@@ -85,6 +85,11 @@ class ApiValidationTests(unittest.TestCase):
     def test_unknown_route_still_checks_origin(self):
         self.check_error('/api/unknown', {}, 403, 'forbidden', headers={'Origin': 'https://invalid.example'})
 
+    def test_console_switch_refused_during_job(self):
+        with patch.dict(app.JOB, status='running'), patch.object(app, 'probe_host') as probe:
+            self.check_error('/api/console', {'host': '127.0.0.1'}, 409, 'busy')
+            probe.assert_not_called()
+
     def test_patch_invalid_slot(self):
         for slot in ([], {}, 1, ''):
             self.check_error('/api/patch', {'slot': slot}, 400, 'bad_request')
