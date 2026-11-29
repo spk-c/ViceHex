@@ -59,3 +59,7 @@ Based on Save Garage by NotHGM. [Vollständige Quellenangabe](CREDITS.md#vicehex
 Save Garage © 2026 NotHGM. ViceHex ist eine modifizierte, nicht offizielle Version von Save Garage und wird nicht von NotHGM entwickelt, geprüft oder unterstützt. Änderungen durch ViceHex am 29.11.2026. [Änderungshinweise](docs/MODIFICATIONS.md).
 
 [GNU GPL v3](LICENSE). Hinweise zu Drittanbieter-Code und Bildmaterial: [NOTICE](NOTICE), [Credits](CREDITS.md). ViceHex ist ein inoffizielles Fanprojekt und steht nicht in Verbindung mit Rockstar Games oder Take-Two Interactive.
+
+## Lokaler Dateimodus (Vorschau)
+
+ViceHex mit `--offline` starten. Unter http://127.0.0.1:7284 lassen sich exportierte innere JSAV-Dateien und mit separat bereitgestelltem Codec ASAV-Dateien im vollständigen Editor bearbeiten. Kein GarlicSaves-Login nötig. Der äußere PS5-Container und die Rückübertragung bleiben getrennt. Details: [Offline-Dateien](docs/OFFLINE_FILES.md).

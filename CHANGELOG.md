@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.37.0 (preview)
+
+- Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
+- Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
+- Replace JSON string matching with a linear scanner and restrict browser download URLs.
+- Real PS5 ASAV restore and Android compatibility remain unverified.
 
 - Roll back local import payload and manifests when persistence fails; retain recovery payload if rollback itself fails.
 - Add synthetic tests for all 61 cheat unlocks, collectible counters, inventory integrity and original-save restore failures.

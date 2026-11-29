@@ -10,8 +10,9 @@ for p in (os.path.join(BASE, 'engine'), os.path.join(BASE, 'engine', 'workers'),
     if p not in sys.path:
         sys.path.insert(0, p)
 
-USAGE = """usage: vicehex [--open] [--no-browser] [--port N] [--host ADDRESS] [--allow NETWORKS]
+USAGE = """usage: vicehex [--offline] [--open] [--no-browser] [--port N] [--host ADDRESS] [--allow NETWORKS]
 
+  --offline         local-files-only workspace (loopback, default port 7284; no console API)
   --open            open the editor in your browser (packaged builds always do)
   --no-browser      never open a browser
   --port N          web UI port (default 7283)
@@ -45,6 +46,9 @@ def _options(argv):
         if a in ('-h', '--help'):
             print(USAGE)
             raise SystemExit(0)
+        if a == '--offline':
+            os.environ['VICEHEX_OFFLINE_ONLY'] = '1'
+            continue
         if a in ('--open', '--no-browser'):
             if a == '--no-browser':
                 os.environ['VICEHEX_NO_BROWSER'] = '1'
@@ -57,6 +61,10 @@ def _options(argv):
         if FROZEN:                                    # launchers may add their own arguments: ignore them
             continue
         raise SystemExit('unknown option %s\n\n%s' % (a, USAGE))
+    if os.environ.get('VICEHEX_OFFLINE_ONLY') == '1':
+        os.environ.setdefault('VICEHEX_PORT', '7284')
+        os.environ['VICEHEX_HOST'] = '127.0.0.1'
+        os.environ['VICEHEX_ALLOW'] = '127.0.0.0/8'
     host = os.environ.get('VICEHEX_HOST', '')
     if host and 'VICEHEX_ALLOW' not in os.environ:
         try:
