@@ -136,3 +136,29 @@ class VictoryTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join(3)
+
+
+    def test_ps5_to_victory_preserves_profile(self):
+        class TemplateCodec(FakeCodec):
+            def encrypt_save(self, plain, raw, log):
+                header=bytearray(raw[:0x170])
+                struct.pack_into("<I",header,0x168,len(header)+len(plain))
+                return bytes(header)+plain,True
+        provider=TemplateCodec()
+        xbox=asav()
+        source=asav(1)
+        prefix=victory.ZIP_PREFIX+victory.slot_folder("SARC0015")+"/v1/"
+        entries={prefix+k:v for k,v in victory.slot_files(xbox).items()}
+        entries["storage/settings/settings.xml"]=b"preserve"
+        base=victory.archive_bytes(entries)
+        for ps5 in (source,chives(source),fixture()):
+            out,report=victory.ps5_to_victory(ps5,base,"SARC0015",provider=provider)
+            self.assertTrue(report["verified"])
+            self.assertFalse(report["inGameVerified"])
+            self.assertEqual(report["targetVersion"],2)
+            result=victory.archive_entries(out)
+            self.assertEqual(result["storage/settings/settings.xml"],b"preserve")
+            self.assertEqual(offline.decode(result[prefix+"0"],provider=provider),fixture())
+        for invalid,slot in ((xbox,"SARC0015"),(source,"SARC0000"),(source,"../bad"),(b"invalid","SARC0015")):
+            with self.assertRaises(ValueError):
+                victory.ps5_to_victory(invalid,base,slot,provider=provider)

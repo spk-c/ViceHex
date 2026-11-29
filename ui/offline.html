@@ -6,6 +6,17 @@
 <body><main>
 <header><a href="/">ViceHex / Console editor</a><span>LOCAL FILE WORKSPACE</span></header>
 <h1>Offline save editor</h1><p>Work on exported story-mode files without GarlicSaves. Your original stays unchanged. No console transfer is performed.</p>
+<section id="ps5-to-victory" hidden>
+<h2>PS5 → VIctory converter</h2>
+<p>Transfer a PS5 story save into a complete Xbox/VIctory import ZIP in one step. Close the game first. An existing VIctory profile is required; the original is backed up and never overwritten by ViceHex.</p>
+<label for="ps5-source">1. PS5 story save (decrypted SARC/JSAV, ASAV v1 or chives.dat)</label><input id="ps5-source" type="file">
+<label>2. Destination VIctory profile</label><button id="ps5-local">Detect local VIctory profile</button>
+<label for="ps5-profile">Or select an existing VIctory export ZIP</label><input id="ps5-profile" type="file" accept=".zip">
+<label for="ps5-target">3. Choose a destination story slot</label><select id="ps5-target"><option value="">Select a slot</option></select>
+<p>The chosen slot is replaced only in the downloaded ZIP; other slots and storage are preserved. The destination slot title is retained. Loading a converted save in-game remains experimental.</p>
+<button id="ps5-convert" disabled>Convert PS5 save &amp; download VIctory ZIP</button>
+<p id="ps5-status" role="status" aria-live="polite"></p>
+</section>
 <section><h2>1. Choose a save</h2><label id="drop" for="file">Drop a save or container here, or browse</label><input id="file" type="file"><p id="file-info" aria-live="polite">No file selected.</p>
 <button id="probe" disabled>Identify file type</button><button id="backup" disabled>Download original backup</button><button id="inspect" disabled>Inspect file</button><pre id="info"></pre></section>
 <section><h2>2. Edit a copy</h2><p>Use the existing ViceHex edit schema or a quick preset. JSON imports are inspection-only.</p>

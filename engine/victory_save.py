@@ -285,6 +285,49 @@ def archive_replace(base, raw, codec_path=None, provider=None):
     return result
 
 
+def ps5_to_victory(source, base, slot, codec_path=None, provider=None):
+    """Convert one PS5 story save into a complete, verified VIctory profile ZIP.
+
+    Never write to the live profile. Preserve target slot metadata and all other
+    profile entries; in-game compatibility is not inferred from byte validation.
+    JSAV has no platform identifier; the caller must supply a PS5-origin JSAV.
+    """
+    if not isinstance(slot, str) or not SLOT.fullmatch(slot):
+        raise ValueError("Select an existing VIctory story slot")
+    if source.startswith(b"SLAYER1"):
+        source = extract_chives(source)
+    source_format = offline.kind(source)
+    if source_format == "ASAV":
+        if offline.asav_header(source)["version"] != 1:
+            raise ValueError("Source must be PS5 ASAV v1, PS5 chives.dat or decrypted JSAV")
+    elif source_format != "JSAV":
+        raise ValueError("Source must be PS5 ASAV v1, PS5 chives.dat or decrypted JSAV")
+    entries = archive_entries(base)
+    target = archive_slots(entries).get(slot)
+    if target is None:
+        raise ValueError("Destination slot must already exist in the VIctory profile")
+    provider = provider or offline.codec(codec_path)
+    template = entries[target["path"]]
+    converted, report = offline.convert_to_template(source, template, codec_path, provider)
+    hdr = offline.asav_header(converted)
+    if hdr["version"] != 2 or hdr["slot"] != slot:
+        raise ValueError("Converted save did not retain the selected Xbox slot")
+    out = archive_replace(base, converted, codec_path, provider)
+    check = archive_entries(out)
+    changed = {n for n in entries if entries[n] != check.get(n)}
+    allowed = {target["path"][:-1] + n for n in ("0", "1", "manifest")}
+    if entries.keys() != check.keys() or not changed <= allowed:
+        raise ValueError("Conversion changed unrelated profile entries")
+    if offline.decode(check[target["path"]], codec_path, provider) != offline.decode(source, codec_path, provider):
+        raise ValueError("Converted ZIP failed final payload verification")
+    return out, {"verified": True, "sourceFormat": source_format, "targetSlot": slot,
+                 "targetVersion": 2, "targetTitle": hdr["title"],
+                 "sections": len(offline.validate_plain(offline.decode(source, codec_path, provider))),
+                 "changedEntries": len(changed), "preservedEntries": len(entries)-len(changed),
+                 "sourceSha256": offline.sha(source), "baseSha256": offline.sha(base),
+                 "outputSha256": offline.sha(out), "inGameVerified": False}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codec")
@@ -297,8 +340,23 @@ def main():
     x = sub.add_parser("extract-chives")
     x.add_argument("source", type=Path)
     x.add_argument("destination", type=Path)
+    c = sub.add_parser("ps5-to-victory", help="Convert a PS5 save to a complete VIctory profile ZIP")
+    c.add_argument("source", type=Path)
+    c.add_argument("profile", type=Path)
+    c.add_argument("slot")
+    c.add_argument("destination", type=Path)
+    c.add_argument("--backup", required=True, type=Path)
     a = parser.parse_args()
-    if a.command == "list":
+    if a.command == "ps5-to-victory":
+        base = offline.read_file(a.profile)
+        out, report = ps5_to_victory(offline.read_file(a.source), base, a.slot, a.codec)
+        if a.destination.resolve() == a.backup.resolve():
+            raise ValueError("Backup and output must be separate files")
+        if a.destination.exists() or a.backup.exists():
+            raise FileExistsError("Output and backup must be new files")
+        offline.write_verified(a.backup, base, {"outputSha256": offline.sha(base)})
+        offline.write_verified(a.destination, out, report)
+    elif a.command == "list":
         report = discover(a.root or default_root())
     elif a.command == "export-slot":
         report = export_slot(offline.read_file(a.source), a.destination, a.codec)

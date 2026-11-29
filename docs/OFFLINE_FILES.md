@@ -82,3 +82,15 @@ The VIctory companion-file layout is documented by [Noamb15/gta6-ps5-to-victory]
 5. Copy the replacement ZIP to the game's `Saves` directory and use VIctory's native F1 > IMPORT SAVE workflow. The native importer stages the replacement for next launch and backs up the old live profile before replacing it. Keep the game closed while snapshotting; do not overwrite live files manually.
 
 The ZIP reader accepts canonical exports (top-level saves/storage), at most 64 MiB uncompressed and 4096 entries; rejects traversal, Windows device names, duplicates, encrypted/unsupported entries and file/directory collisions. Only existing story slots with matching section IDs can be replaced. The conversion panel accepts original destination ASAV or an extracted PS5 chives.dat template. This is a byte-verified preview, not confirmation that the game will load a converted profile. No external service is contacted by these operations.
+
+### PS5 → VIctory converter (one-step export)
+
+In the offline-only web workspace, open **PS5 → VIctory converter** at the top of `/offline.html#ps5-to-victory`. Close VIctory first. Select a decrypted PS5-origin JSAV (SARC file), original ASAV v1 or decrypted SLAYER1 chives.dat; then detect the local VIctory profile or select an existing canonical VIctory ZIP. Choose an existing Xbox story slot and click **Convert PS5 save & download VIctory ZIP**.
+
+The converter uses that slot's original ASAV v2 as its template, retains its slot title and metadata, checks the section-ID schema, verifies the decoded source against the final ZIP payload byte-for-byte, preserves unrelated profile entries, and stores the original ZIP as a verified backup before returning the new ZIP. The selected slot is replaced only in the exported archive. JSAV itself has no platform identifier; supply a PS5-origin file. No PS5 outer container or Xbox console/cloud transfer is supported. Game loading of cross-platform conversions is not yet verified.
+
+CLI (new filenames only):
+
+    python engine/victory_save.py ps5-to-victory ps5-save.jsav original-victory.zip SARC0015 converted.zip --backup original-backup.zip
+
+Import the result with VIctory's native F1 > IMPORT SAVE workflow and restart the game. Keep both backups and confirm the story progress in-game.

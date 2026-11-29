@@ -126,6 +126,8 @@ The launch scripts create an isolated Python environment and install dependencie
 
 Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism. Xbox / VIctory support in development uses exported inner ASAV v2 files and a separately supplied pinned codec; direct console or cloud transfer is not supported.
 
+**PS5 → VIctory converter (experimental):** Select a decrypted PS5 story save (JSAV, ASAV v1 or chives.dat), detect your local VIctory profile or open its export ZIP, choose a destination slot, and download a complete F1-import ZIP in a single workflow. The original profile is backed up automatically; direct console/cloud access and in-game cross-platform compatibility are not verified.
+
 **Xbox / VIctory-NVIDIA (experimental):** ASAV v2 story saves can be opened locally with the verified optional codec. Advanced file tools detect local profiles, import full VIctory ZIPs, preserve other slots and storage when exporting a replacement ZIP, and automatically retain an original backup. Cross-platform inner ASAV conversion is verified by section IDs and a decode round trip; loading converted saves in-game is not yet verified.
 
 ## Advanced money editing (experimental, current source)

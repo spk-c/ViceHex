@@ -1,7 +1,7 @@
 'use strict';
 const byId = id => document.getElementById(id);
 let file = null, inspected = null, report = null, busy = false, comparison = null;
-let victoryBase = null, victoryBusy = false;
+let victoryBase = null, victoryBusy = false, ps5Base = null;
 const victoryIds = ['victory-local','victory-zip','victory-slot','victory-load','victory-visual','victory-backup','victory-export','victory-compare','victory-convert','victory-extract','victory-template','victory-chives','victory-replacement'];
 function controls() {
   const blocked = busy || victoryBusy;
@@ -176,6 +176,7 @@ async function heartbeat() {
 heartbeat(); setInterval(heartbeat, 30000);
 
 function victoryControls() {
+  ps5Controls();
   for (const id of victoryIds) byId(id).disabled = victoryBusy || busy;
   if (victoryBusy || busy) return;
   byId('victory-backup').disabled = !victoryBase;
@@ -247,3 +248,40 @@ byId('victory-extract').onclick=()=>victoryAction(async()=>{
 for(const id of ['victory-slot','victory-template','victory-chives','victory-replacement','file']) byId(id).addEventListener('change',victoryControls);
 drop.addEventListener('drop',victoryControls);
 fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('victory-tools').hidden=false;victoryControls();}}).catch(()=>{});
+
+function ps5Controls() {
+  const blocked = busy || victoryBusy;
+  for (const id of ['ps5-source','ps5-local','ps5-profile','ps5-target']) byId(id).disabled = blocked;
+  byId('ps5-convert').disabled = blocked || !ps5Base || !byId('ps5-source').files[0] || !byId('ps5-target').value;
+}
+function ps5Status(message) { byId('ps5-status').textContent = message; }
+async function ps5Action(fn) {
+  if (busy || victoryBusy) return;
+  victoryBusy=true; controls(); ps5Status('Checking local files...');
+  try { await fn(); } catch(e) { ps5Status(e.message); }
+  finally { victoryBusy=false; controls(); }
+}
+async function ps5SelectProfile(blob) {
+  ps5Base=null;
+  const select=byId('ps5-target'); select.replaceChildren(new Option('Select a slot',''));
+  const info=await (await victoryRequest('slots',blob)).json();
+  if (!info.slots.length) throw new Error('No valid VIctory story slots found');
+  for (const s of info.slots) select.append(new Option(s.slot+' - '+s.header.title,s.slot));
+  ps5Base=blob; ps5Status('Profile ready. Choose the destination slot.');
+}
+byId('ps5-local').onclick=()=>ps5Action(async()=>{
+  ps5Base=null; byId('ps5-target').replaceChildren(new Option('Select a slot',''));
+  await ps5SelectProfile(await (await victoryRequest('snapshot')).blob());
+});
+byId('ps5-profile').onchange=()=>ps5Action(async()=>{
+  ps5Base=null; byId('ps5-target').replaceChildren(new Option('Select a slot',''));
+  const f=byId('ps5-profile').files[0]; if(f) await ps5SelectProfile(f);
+});
+byId('ps5-convert').onclick=()=>ps5Action(async()=>{
+  const slot=byId('ps5-target').value, source=byId('ps5-source').files[0];
+  const r=await victoryRequest('ps5-to-victory',pair(ps5Base,source),{'X-ViceHex-Slot':slot});
+  download(await r.blob(),'ViceHex-PS5-to-VIctory-'+slot+'.zip');
+  ps5Status('Verified ZIP downloaded and original profile backed up. Place the ZIP in the game Saves folder, then F1 > IMPORT SAVE and restart. In-game compatibility is unverified.');
+});
+for(const id of ['ps5-source','ps5-target']) byId(id).addEventListener('change',ps5Controls);
+fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('ps5-to-victory').hidden=false;ps5Controls();}}).catch(()=>{});

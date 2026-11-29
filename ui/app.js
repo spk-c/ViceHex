@@ -444,7 +444,7 @@
       <div class="panel stack">
         <label id="offline-drop" for="offline-file" class="btn">Drop saves here or browse</label>
         <input id="offline-file" type="file" multiple aria-label="Select local saves">
-        <p class="note">ASAV requires the verified optional codec. Outer PS5 containers are not supported. For JSON inspection, use the <a href="/offline.html">advanced file tools</a>.</p>
+        <p class="note">ASAV requires the verified optional codec. Outer PS5 containers are not supported. For JSON inspection, use the <a href="/offline.html">advanced file tools</a>. <a href="/offline.html#ps5-to-victory">PS5 → VIctory converter</a> (experimental).</p>
         <p id="offline-import-status" role="status" aria-live="polite"></p>
         ${S.state.hasSession ? '<button class="btn" data-act="go" data-view="edit">Return to workspace</button>' : ''}
       </div>`;

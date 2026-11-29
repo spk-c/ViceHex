@@ -1851,7 +1851,7 @@ class H(BaseHTTPRequestHandler):
             op = path.rsplit('/', 1)[-1]
             n = int(self.headers.get('Content-Length') or 0)
             limit = victory_save.MAX_ARCHIVE
-            paired = op in ('compare', 'convert', 'replace')
+            paired = op in ('compare', 'convert', 'replace', 'ps5-to-victory')
             if not 0 < n <= (2 * limit + 4 if paired else limit):
                 return self._reject_post(413, 'invalid_size')
             data = self.rfile.read(n)
@@ -1893,8 +1893,11 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError('Source and destination section IDs differ')
                 out, _ = offline_save.convert_to_template(first, data)
                 return self._send(200, raw=out, ctype='application/octet-stream')
-            if op == 'replace':
-                out = victory_save.archive_replace(first, data)
+            if op in ('replace', 'ps5-to-victory'):
+                if op == 'ps5-to-victory':
+                    out, report = victory_save.ps5_to_victory(data, first, self.headers.get('X-ViceHex-Slot', ''))
+                else:
+                    out = victory_save.archive_replace(first, data)
                 # Store an exclusive verified backup before returning any replacement ZIP.
                 directory = DATA / 'victory-backups'
                 directory.mkdir(parents=True, exist_ok=True)
@@ -1933,7 +1936,7 @@ class H(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(15)
             path = self.path.split('?')[0]
-            if OFFLINE_ONLY and path in ('/api/offline/victory/slots', '/api/offline/victory/extract', '/api/offline/victory/chives', '/api/offline/victory/compare', '/api/offline/victory/convert', '/api/offline/victory/replace'):
+            if OFFLINE_ONLY and path in ('/api/offline/victory/slots', '/api/offline/victory/extract', '/api/offline/victory/chives', '/api/offline/victory/compare', '/api/offline/victory/convert', '/api/offline/victory/replace', '/api/offline/victory/ps5-to-victory'):
                 return self._victory_post(path)
             if path in ('/api/offline/inspect', '/api/offline/edit', '/api/offline/probe', '/api/offline/compare'):
                 return self._offline_post(path)
