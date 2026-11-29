@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>Edit GTA VI story saves on PS5, Xbox, VIctory and Whiplash. Convert PS5 saves to Xbox-compatible formats locally (development preview).</strong>
+  <strong>Edit GTA VI story saves on PS5, Xbox, VIctory and Whiplash. Transfer your GTA VI story progress from PS5 to VIctory on PC with the local save converter.</strong>
 </p>
 
 <p align="center"><a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a></p>
@@ -30,7 +30,7 @@
 
 **ViceHex is a free, open-source GTA VI (GTA 6) story-mode save editor and savegame converter for PS5, Xbox, VIctory and Whiplash.** Change money, weapons, ammunition, character stats, skills, health and story progress. Move an exported PS5 story save to an Xbox-compatible destination without editing the live profile.
 
-> **Availability:** PS5 editing and the offline JSAV workspace are available in released builds. The Xbox ASAV v2 editor, VIctory / Whiplash profile tools and one-step PS5 converter are now integrated into [main](https://github.com/spk-c/ViceHex/tree/main). Run from source for these features until a release explicitly includes them. Keep untouched original backups.
+> **Available in [v1.38.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.38.0):** Xbox ASAV v2 editing, VIctory / Whiplash profile tools and the one-step PS5 converter. The maintainer reported successfully loading a converted PS5 story save in VIctory. Compatibility with other builds and the reverse direction remains unverified. Keep untouched original backups.
 
 ## Supported saves
 
@@ -42,7 +42,7 @@
 | Whiplash | Compatible Xbox-format saves and wrapped profile backups | Compatible Xbox-format destination profile |
 | Decrypted JSAV v3 | Fully local editing, comparison and backups | Compatible destination template |
 
-Xbox-compatible editing and conversion are **preview features**. Real PS5 and Xbox inner-save decode/re-encode checks, a complete three-slot Whiplash backup round trip and maintainer-reported practical success support the workflow. A byte-verified output is not proof of compatibility with every game build. Direct Xbox console/cloud transfers, encrypted outer PS5 container conversion and GTA Online are not supported.
+Xbox-compatible editing and conversion are **public beta features**. A PS5-to-VIctory conversion has been successfully loaded in-game, as reported by the maintainer. Real PS5 and Xbox inner-save decode/re-encode checks, a complete three-slot Whiplash backup round trip and maintainer-reported practical success support the workflow. A byte-verified output is not proof of compatibility with every game build. Direct Xbox console/cloud transfers, encrypted outer PS5 container conversion and GTA Online are not supported.
 
 ## Convert a PS5 save to Xbox, VIctory or Whiplash
 
@@ -84,7 +84,7 @@ ViceHex runs a local web panel with its own Vice City-inspired design and multip
 
 ## Download
 
-Get the current desktop preview from [Releases](https://github.com/spk-c/ViceHex/releases). For the newly merged Xbox / VIctory / Whiplash features, [run from source](#run-from-source) until the release notes explicitly list them.
+Get [v1.38.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.38.0) for Windows, Linux or macOS, including the converter and Xbox-compatible profile tools. For newer changes, [run from source](#run-from-source).
 
 | Platform | Preview package | Start |
 |---|---|---|

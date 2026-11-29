@@ -21,7 +21,7 @@
 
 ### Validation and limitations
 
-All six confirmed findings from the 1.38 audit have regression coverage. Three real Whiplash story slots passed edit, re-encode, repack, same-format template conversion and ZIP export checks without modifying the original. Live PS5/GarlicSaves tests of the new fixes, actual non-Windows VIctory installation paths and general cross-platform gameplay conversion remain unverified.
+All six confirmed findings from the 1.38 audit have regression coverage. Three real Whiplash story slots passed edit, re-encode, repack, same-format template conversion and ZIP export checks without modifying the original. The maintainer reported successfully loading a PS5-to-VIctory converted story save in-game. Live PS5/GarlicSaves tests of the new fixes, actual non-Windows VIctory installation paths, reverse conversion and general cross-platform gameplay compatibility remain unverified.
 
 Local exported Xbox-format ASAV v2 editing and PS5-to-compatible-profile conversion require the optional separately supplied pinned codec. No direct Xbox console/cloud transfer or PS5 outer system-container reconstruction. Encrypted PS5 console transfers still use GarlicSaves. Keep original backups.
 
