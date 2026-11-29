@@ -1,142 +1,160 @@
-# ViceHex
+# ViceHex — GTA VI Save Editor for PS5
 
-[![CI](https://github.com/spk-c/ViceHex/actions/workflows/ci.yml/badge.svg)](https://github.com/spk-c/ViceHex/actions/workflows/ci.yml) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+<p align="center">
+  <img src="assets/banner.png" alt="ViceHex GTA VI PS5 story mode save editor" width="100%">
+</p>
 
-**ViceHex is a free, open-source save editor for GTA VI story-mode saves on PS5 — no jailbreak, no mod menu.**
+<p align="center">
+  <strong>Customize your Grand Theft Auto VI story-mode save on PlayStation 5 — no jailbreak required.</strong>
+</p>
 
-It runs on your own computer, talks to the PS5 over your home network through the console's own Data Transfer
-feature, and edits the save through a web interface: money, ammo, guns, stats, levels, the 100% completion
-checklist, the game's story cheats, and the map's fog of war.
+<p align="center">
+  <a href="https://github.com/spk-c/ViceHex/releases"><img alt="Downloads and releases" src="https://img.shields.io/github/v/release/spk-c/ViceHex?include_prereleases&label=download"></a>
+  <a href="https://github.com/spk-c/ViceHex/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/spk-c/ViceHex/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+  <img alt="Windows Linux macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-555">
+  <a href="https://github.com/spk-c/ViceHex/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/spk-c/ViceHex?style=flat"></a>
+</p>
 
-![ViceHex](assets/banner.png)
+<p align="center">
+  <a href="https://github.com/spk-c/ViceHex/releases"><strong>Download ViceHex</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/spk-c/ViceHex/issues">Feedback</a>
+</p>
 
-- [What you can edit](#what-you-can-edit)
-- [How it works](#how-it-works)
-- [Get started](#get-started)
-- [Run from source](#run-from-source)
-- [Local analysis tools](#local-analysis-tools)
-- [Documentation](#documentation)
-- [Project layout](#project-layout)
-- [Updates](#updates)
-- [Requirements](#requirements)
-- [License](#license)
+**ViceHex is a free, open-source GTA 6 save game editor for PS5 story mode.** Edit money, weapons, ammo, character stats, skills, health, armour, story cheats, map discovery and completion progress in a local browser-based editor.
 
-## What you can edit
+ViceHex transfers saves through the PS5's built-in Data Transfer feature. No jailbroken console is required. Save decryption, encryption and transfer-key services use [GarlicSaves](https://garlicsaves.com/) with your own account. Already-decrypted JSAV files can be inspected and edited offline with the local analysis tools.
 
-- **Money** — BuckMe's bank and the bank's own money boxes, with extra $85,000 stacks where the save allows them
-- **Ammo** — per weapon, up to a full load where the game's limit is known
-- **Guns** — give either character any weapon from the compendium, with its grenades
-- **Stats** — every stat in the save with its readable name where known
-- **World** — time of day, health (up to the game's 250), armour, the characters' attributes, skills, levels,
-  growth capacities, criminal profile and the relationship
-- **Fog of war** — reveal map regions; ViceHex knows 722 of the map's 889 regions
-- **Completion** — the game's 100% checklist: stunts, compendium, discovery, challenges, gyms, activities, tasks,
-  gangs, robberies, fencing, hoops, vehicles, collectibles, and the 61 story-mode cheats
-- **Save data** — browse any section of the decrypted save and edit individual values, with the same limits the
-  World tab keeps to
+> **Preview release:** Back up your saves before experimenting. This is a story-mode editor, not an online mod menu or a guarantee of compatibility with every game update.
+
+If ViceHex is useful to you, consider starring the repository to follow its development.
+
+## Features
+
+| Feature | What you can edit |
+|---|---|
+| Money | BuckMe bank balance and money boxes |
+| Weapons and ammo | Character inventories, guns, grenades and ammunition |
+| Health and armour | Health, armour and character attributes |
+| Skills and stats | Strength, cardio, focus, growth capacities and save statistics |
+| Story cheats | Unlock entries for the 61 mapped story-mode cheats |
+| Map discovery | Reveal supported fog-of-war regions |
+| Completion | Stunts, activities, challenges, collectibles, vehicles and more |
+| Save data | Inspect decrypted sections and edit supported values |
+| Local research | Compare JSAV files, explore unknown hashes and inspect binary data |
+
+ViceHex runs a local web panel with its own Vice City-inspired design and multiple interface languages. It does not automatically check for or install updates.
+
+## Download
+
+Get the current desktop preview from [GitHub Releases](https://github.com/spk-c/ViceHex/releases).
+
+| Platform | Preview package | Start |
+|---|---|---|
+| Windows x64 | `ViceHex-<version>-windows-x64-desktop.zip` | Extract and run `ViceHex.exe` |
+| Linux x64 | `ViceHex-<version>-linux-x64-desktop.tar.gz` | Extract and run `./ViceHex --open` |
+| macOS ARM64 | `ViceHex-<version>-macos-arm64-desktop.zip` | Extract and open `ViceHex.app` |
+
+Compare the archive's SHA-256 digest with its accompanying `.sha256` file before running it. Desktop previews are not production-signed; review platform warnings rather than disabling system protections. Builds are tested in CI, but a successful build does not verify end-to-end PS5 transfers.
+
+## Quick start
+
+1. Download and extract ViceHex or [run from source](#run-from-source).
+2. Connect your PS5 and computer to the same trusted home network.
+3. Open ViceHex, sign in to GarlicSaves and follow the pairing instructions.
+4. Download a story-mode save. Keep an untouched backup.
+5. Edit supported fields, save the changes and transfer the save back to the console.
+
+The editor is served locally at `http://127.0.0.1:7283/` by default. Windows users may need to allow the PS5 transfer connection on their private network (TCP 1004–1006). See the [transfer troubleshooting guide](docs/transfer-network.md).
 
 ## How it works
 
-1. ViceHex pairs with your PS5 once, through the console's **Data Transfer** feature — the same one the system
-   uses for transfers, so no jailbreak or devkit is needed.
-2. Your GTA VI saves are **downloaded, backed up and decrypted** (decryption goes through
-   [GarlicSaves](https://garlicsaves.com/), which you sign in to once in the page).
-3. You edit in the web interface; ViceHex re-encrypts the save and sends it back to the PS5.
+The PS5's built-in Data Transfer feature moves the save between console and computer. ViceHex maintains local backups and exposes supported save fields in the browser. The GarlicSaves service handles the cryptographic operations and transfer keys needed for the PS5 workflow.
 
-Everything runs locally: the web UI is served by a small Python service on your own machine (default port 7283,
-`127.0.0.1` only unless you tell it otherwise with `--host`). Nothing leaves your computer except the GarlicSaves
-sign-in and the requests needed to decrypt and encrypt saves.
-
-## Get started
-
-For published releases, download the appropriate package from [Releases](https://github.com/spk-c/ViceHex/releases). If no package is available yet, run from source:
-
-| Platform | Package | What it does |
-|---|---|---|
-| Windows 10/11 | `ViceHex-<version>-windows-x64.zip` | portable: double-click `Start ViceHex.bat` |
-| macOS | `ViceHex-<version>-macos.zip` | double-click `Start ViceHex.command`; sets up its own Python environment on first run |
-| Linux | `ViceHex-<version>-linux-x64.tar.gz` | self-contained: run `./ViceHex --open` |
-
-Then: unzip the whole package into a new folder, start it, and follow the steps in the page (search for the
-console, pair once, download the saves). Your PS5 needs to reach the computer — on a private home network, allow
-the firewall prompt when it appears.
-
-**Windows note:** the PS5 protocol uses TCP ports 1004–1006. If no data connection arrives after pairing, see
-[docs/transfer-network.md](docs/transfer-network.md) for a firewall rule that allows it on your home network.
+The web interface and editing engine run on your computer. The PS5 workflow is **not completely offline** because it needs GarlicSaves. Do not expose the local service directly to the internet or share your pairing files, worker keys or saves.
 
 ## Run from source
 
-Python 3.9+ and two dependencies (`cryptography`, `psutil`):
+Requirements: Python 3.11+ recommended, Git and a trusted local network for console transfers. The dependency list is in [requirements.txt](requirements.txt).
+
+```sh
+git clone https://github.com/spk-c/ViceHex.git
+cd ViceHex
+```
+
+**Windows**
 
 ```bat
-:: Windows
 scripts\run_from_source.bat --open
 ```
 
+**Linux / macOS**
+
 ```sh
-# macOS / Linux
 ./scripts/run_from_source.sh --open
 ```
 
-Useful flags (see `--help`): `--no-browser`, `--port N`, `--host ADDRESS`, `--allow NETWORKS`.
+The launch scripts create an isolated Python environment and install dependencies on first use. Useful flags: `--no-browser`, `--port N`, `--host ADDRESS`, `--allow NETWORKS`.
 
-## Local analysis tools
+## Offline JSAV analysis
 
-For already-decrypted JSAV files — no PS5, no GarlicSaves, no network:
+For already-decrypted GTA VI save files, no PS5, GarlicSaves account or network is needed for these analysis commands:
 
-```bat
-py -3.11 engine\local_analysis.py inspect PATH_TO_JSAV
-py -3.11 engine\local_analysis.py diff ORIGINAL EDITED --limit 500
-py -3.11 engine\local_analysis.py hex PATH_TO_JSAV --offset 0x100 --length 256
-py -3.11 engine\local_analysis.py edit-copy ORIGINAL NEW_FILE edits.json
+```sh
+python engine/local_analysis.py inspect PATH_TO_JSAV
+python engine/local_analysis.py diff ORIGINAL EDITED --limit 500
+python engine/local_analysis.py hex PATH_TO_JSAV --offset 0x100 --length 256
+python engine/local_analysis.py edit-copy ORIGINAL NEW_FILE edits.json
 ```
 
-The structured diff compares sections by hash instead of offset. See
-[docs/LOCAL_ANALYSIS.md](docs/LOCAL_ANALYSIS.md).
+The structured diff compares sections by hash rather than offset. Keep original files unchanged and work on copies.
+
+## FAQ
+
+### Does ViceHex work on a normal PS5 without jailbreak?
+
+The console transfer workflow uses the built-in PS5 Data Transfer feature, not a jailbreak. Compatibility depends on the console, network, game version and external service.
+
+### Can I edit GTA VI money and unlock story cheats?
+
+Yes, supported fields include bank money, weapons, ammo, character stats and the mapped story cheat unlock entries. Not every unknown save value or gameplay behavior is supported.
+
+### Does ViceHex provide god mode or never wanted?
+
+ViceHex edits supported health and story cheat fields. Permanent god mode and never wanted are not advertised as verified features. See the [save research documentation](docs/SCRIPT_LAW_RESEARCH.md) for investigation status.
+
+### Can I use ViceHex completely offline?
+
+Local analysis of decrypted JSAV files works offline. The normal encrypted PS5 save transfer workflow requires GarlicSaves.
+
+### Does it work with GTA Online or other platforms?
+
+ViceHex targets PS5 GTA VI story-mode saves. GTA Online, PS4, Xbox and PC save compatibility are not claimed.
+
+### Is ViceHex free?
+
+The project is GPLv3-licensed. Third-party services have their own terms and availability. ViceHex is not affiliated with Rockstar Games.
 
 ## Documentation
 
-- [docs/API.md](docs/API.md) — every `/api` endpoint, request and response
-- [docs/transfer-network.md](docs/transfer-network.md) — PS5 data connection and firewall setup
-- [docs/LOCAL_ANALYSIS.md](docs/LOCAL_ANALYSIS.md) — the offline JSAV tools
-- [ui/art/CREDITS.md](ui/art/CREDITS.md) — image credits and licences
-
-## Project layout
-
-| Path | What it is |
-|---|---|
-| `engine/` | the Python service: PS5 protocol, save editing, completion data, hash-name database |
-| `ui/` | the web interface (vanilla JS, no build step) and its 12 languages |
-| `vendor/` | vendored third-party code ([GarlicTransfer](https://github.com/earthonion/GarlicTransfer), GarlicSaves PoC) |
-| `scripts/` | packaging and release signing (`package_release.sh`, `sign_release.py`, per-OS build scripts) |
-| `docs/` | API, network and analysis documentation |
-| `data/` | runtime data: consoles, backups, the local hash database (not part of the repo) |
-| `tests/` | test scripts |
-
-## Updates
-
-ViceHex does not check for, download or install updates automatically. New releases can be downloaded manually.
-
-## Requirements
-
-- Python 3.9+ (the Windows package bundles its own)
-- Dependencies: `cryptography`, `psutil` — that's all
-- A PS5 on the same home network, and a [GarlicSaves](https://garlicsaves.com/) account for decryption
-- Windows 10/11, macOS or Linux
+- [Local analysis guide](docs/LOCAL_ANALYSIS.md)
+- [PS5 network troubleshooting](docs/transfer-network.md)
+- [Save-format hash database](docs/HASH_DATABASE.md)
+- [ScriptLaw research](docs/SCRIPT_LAW_RESEARCH.md)
+- [API reference](docs/API.md)
+- [Changelog](CHANGELOG.md)
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md). CI checks Windows, Linux and macOS. Manual builds are available through GitHub Actions; a real PS5 transfer is not part of CI.
+Contributions and reproducible bug reports are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). CI tests Python and JavaScript on Windows, Linux and macOS. Release builds are generated by GitHub Actions.
 
-## License
+Please use synthetic test fixtures and never upload personal saves or credentials.
 
-ViceHex is free software under the **GNU GPL v3**, see `LICENSE` and `NOTICE`.
+## License and credits
 
-ViceHex is a fan-made tool, not made, approved or endorsed by Rockstar Games or Take-Two Interactive. Grand
-Theft Auto VI and all related assets are © Rockstar Games / Take-Two Interactive; the GPL covers ViceHex's own
-code and drawings only.
+ViceHex is distributed under [GNU GPL v3](LICENSE). See [NOTICE](NOTICE), [third-party credits](CREDITS.md) and [image sources](ui/art/CREDITS.md).
 
-
-## Credits
-
-See [NOTICE](NOTICE) and [CREDITS.md](CREDITS.md) for the applicable license terms and original authors.
+Grand Theft Auto VI, GTA VI and related game assets belong to Rockstar Games / Take-Two Interactive. ViceHex is an unofficial fan-made tool and is not affiliated with, approved by or endorsed by them.
