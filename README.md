@@ -22,42 +22,39 @@
 <p align="center">
   <a href="https://github.com/spk-c/ViceHex/releases"><strong>Download ViceHex</strong></a> ·
   <a href="#quick-start-ps5-transfer">PS5 quick start</a> ·
-  <a href="#cross-platform-save-conversion">Save conversion</a> ·
+  <a href="#convert-a-ps5-save-to-xbox-victory-or-whiplash">Save conversion</a> ·
   <a href="#features">Features</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="https://github.com/spk-c/ViceHex/issues">Feedback</a>
 </p>
 
-**ViceHex is a free, open-source GTA VI (GTA 6) story-mode save editor and cross-platform save converter for PS5, Xbox, VIctory and Whiplash.** The Xbox / VIctory / Whiplash local workflow is currently in development preview. Edit money, weapons, ammo, character stats, skills, health, armour, story cheats, map discovery and completion progress in a local browser-based editor.
+**ViceHex is a free, open-source GTA VI (GTA 6) story-mode save editor and savegame converter for PS5, Xbox, VIctory and Whiplash.** Change money, weapons, ammunition, character stats, skills, health and story progress. Move an exported PS5 story save to an Xbox-compatible destination without editing the live profile.
 
-ViceHex transfers saves through the PS5's built-in Data Transfer feature. No jailbroken console is required. Save decryption, encryption and transfer-key services use [GarlicSaves](https://garlicsaves.com/) with your own account. Already-decrypted JSAV files can be inspected and edited offline with the local analysis tools. Xbox-compatible inner ASAV v2 saves and VIctory / Whiplash profiles are handled through the separate local file workflow, without the PS5 transfer service.
+> **Availability:** PS5 editing and the offline JSAV workspace are available in released builds. The Xbox ASAV v2 editor, VIctory / Whiplash profile tools and one-step PS5 converter are now integrated into [main](https://github.com/spk-c/ViceHex/tree/main). Run from source for these features until a release explicitly includes them. Keep untouched original backups.
 
-> **Preview release:** Back up your saves before experimenting. This is a story-mode editor, not an online mod menu or a guarantee of compatibility with every game update.
+## Supported saves
 
-If ViceHex is useful to you, consider starring the repository to follow its development.
-
-## Save compatibility
-
-| Save source | Support |
-|---|---|
-| PlayStation 5 | Story-mode editing and built-in Data Transfer workflow without jailbreak; GarlicSaves account required for encrypted console transfers |
-| Xbox | Development preview: edit exported inner ASAV v2 story saves; PS5-to-Xbox conversion using a matching destination template |
-| VIctory / VIctory-NVIDIA | Development preview: local ASAV v2 editing and profile ZIP import/export; convert PS5 saves into an existing destination slot |
-| Whiplash | Development preview: compatible Xbox-format story saves and wrapped profile backups; PS5 conversion uses the same Xbox-compatible destination workflow |
-| Decrypted JSAV v3 | Local inspection, editing and comparison without a console or GarlicSaves account |
-| Inner ASAV v1 (PS5) | Experimental local file editing with a separately supplied verified codec |
-
-The Xbox / VIctory / Whiplash workflows target local exported story saves, not direct Xbox console or cloud-save access. The destination format and profile layout must be supported. The maintainer reports successful local use of the conversion workflow; actual VIctory file-level editing and conversion have also been byte-verified. A complete Whiplash backup with three story slots passed direct import, edit, re-encode and export verification. Compatibility with every game version, slot and profile is not guaranteed. These source-preview features may not yet be included in the downloadable release. Keep original backups.
-
-## Cross-platform save conversion
-
-| Source | Destination | Workflow |
+| Save source | Editing | PS5-to-target conversion |
 |---|---|---|
-| PS5 inner save (ASAV v1 / decrypted JSAV) | Xbox (ASAV v2) | Convert using an existing compatible Xbox destination template |
-| PS5 inner save | VIctory / VIctory-NVIDIA | Convert into an existing destination slot in a local profile |
-| PS5 inner save | Whiplash | Convert to Xbox-compatible ASAV v2 for a compatible local profile |
+| PlayStation 5 | Built-in Data Transfer, no jailbreak; local inner ASAV v1 / JSAV | Source |
+| Xbox | Exported ASAV v2 | Matching destination ASAV v2 template |
+| VIctory / VIctory-NVIDIA | Local slots and full profile ZIPs | Complete import ZIP for an existing slot |
+| Whiplash | Compatible Xbox-format saves and wrapped profile backups | Compatible Xbox-format destination profile |
+| Decrypted JSAV v3 | Fully local editing, comparison and backups | Compatible destination template |
 
-Open **Advanced file tools** in the development preview. Select the exported source save and a compatible destination template or profile, verify the converted copy, and retain the original destination backup. The optional pinned ASAV codec is required. This is local save-file conversion, not automatic console transfer or account migration. Encrypted outer PS5 containers must first be exported/decrypted through a supported workflow. See [offline file tools](docs/OFFLINE_FILES.md).
+Xbox-compatible editing and conversion are **preview features**. Real PS5 and Xbox inner-save decode/re-encode checks, a complete three-slot Whiplash backup round trip and maintainer-reported practical success support the workflow. A byte-verified output is not proof of compatibility with every game build. Direct Xbox console/cloud transfers, encrypted outer PS5 container conversion and GTA Online are not supported.
+
+## Convert a PS5 save to Xbox, VIctory or Whiplash
+
+1. Obtain your exported PS5-origin JSAV (SARC), inner ASAV v1 or decrypted `chives.dat`.
+2. [Configure the optional verified ASAV codec](docs/OFFLINE_FILES.md#optional-asav-codec), then launch ViceHex in offline mode.
+3. Open **Advanced file tools**. For a full profile, choose **PS5 → VIctory converter**; detect the local profile or open its ZIP, then select an existing destination story slot. For a standalone Xbox ASAV, use the cross-platform conversion panel with an original destination template.
+4. Convert and download the result. The full-profile workflow automatically backs up the base ZIP and preserves unrelated story slots and storage.
+5. For VIctory, use the game's native F1 → IMPORT SAVE workflow. For Whiplash, use its compatible local profile import procedure. Verify the story progress in the game before discarding any backup.
+
+The converter retains destination slot metadata and verifies the decoded result byte-for-byte. It does not write into live profile files. Close the game while making a local profile snapshot. The encrypted PS5 transfer workflow uses [GarlicSaves](https://garlicsaves.com/); local editing and conversion of exported files do not.
+
+[Full conversion and profile guide →](docs/OFFLINE_FILES.md#ps5--victory-converter-one-step-export)
 
 ## See ViceHex in action
 
@@ -79,13 +76,15 @@ Open **Advanced file tools** in the development preview. Select the exported sou
 | Inventory inspection | Registered consumables, tools, clothing and vehicle records (read-only) |
 | Vehicle Editor | Inspect CRC32, model hashes and component states; experimental plate and light-state edits in supported records (initial PS5 success reported; persistence unverified); [research](docs/VEHICLE_RESEARCH.md) |
 | Save data | Inspect decrypted sections and edit supported values |
-| Local research | Compare JSAV files, explore unknown hashes and inspect binary data |
+| Local research | Compare JSAV / ASAV files, explore unknown hashes and inspect binary data |
+| Save converter | PS5 → Xbox ASAV v2; compatible VIctory / Whiplash profile ZIP workflow (current source) |
+| Local workspace | Up to 16 saves, individual original backups, verified batch edits and ZIP exports |
 
 ViceHex runs a local web panel with its own Vice City-inspired design and multiple interface languages. It does not automatically check for or install updates.
 
 ## Download
 
-Get the current desktop preview from [Latest Release](https://github.com/spk-c/ViceHex/releases/latest). The download badge counts all release asset downloads, including checksum files; it is not a unique-user count.
+Get the current desktop preview from [Releases](https://github.com/spk-c/ViceHex/releases). For the newly merged Xbox / VIctory / Whiplash features, [run from source](#run-from-source) until the release notes explicitly list them.
 
 | Platform | Preview package | Start |
 |---|---|---|
@@ -133,15 +132,15 @@ scripts\run_from_source.bat --open
 ./scripts/run_from_source.sh --open
 ```
 
+For local files, run `scripts\run_offline.bat` on Windows or `bash scripts/run_offline.sh` on Linux/macOS. Open `http://127.0.0.1:7284/offline.html` for the converter and profile tools. Configure the optional codec before launching when working with ASAV files.
+
 The launch scripts create an isolated Python environment and install dependencies on first use. Useful flags: `--no-browser`, `--port N`, `--host ADDRESS`, `--allow NETWORKS`.
 
-## Offline file workspace (experimental)
+## Offline file workspace
 
-Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism. Xbox / VIctory / Whiplash support in development uses exported inner ASAV v2 files and a separately supplied pinned codec; direct console or cloud transfer is not supported.
+Start with `--offline` to open a loopback-only workspace at port 7284. Import exported JSAV / ASAV files, edit up to 16 saves independently, compare files or download verified originals and edited copies. Advanced file tools also provide profile discovery, standalone ASAV conversion, the one-step PS5 converter and full VIctory / Whiplash-compatible ZIP workflows.
 
-**PS5 → VIctory converter (experimental):** Select a decrypted PS5 story save (JSAV, ASAV v1 or chives.dat), detect your local VIctory profile or open its export ZIP, choose a destination slot, and download a complete F1-import ZIP in a single workflow. The original profile is backed up automatically; direct console/cloud access and in-game cross-platform compatibility are not verified.
-
-**Xbox / VIctory-NVIDIA (experimental):** ASAV v2 story saves can be opened locally with the verified optional codec. Advanced file tools detect local profiles, import full VIctory ZIPs, preserve other slots and storage when exporting a replacement ZIP, and automatically retain an original backup. Cross-platform inner ASAV conversion is verified by section IDs and a decode round trip; loading converted saves in-game is not yet verified.
+No GarlicSaves login is needed for local files. The optional pinned codec is required for ASAV; it is not bundled. The workspace holds edits in memory, so export your copies before closing it. See [offline file workflow](docs/OFFLINE_FILES.md).
 
 ## Advanced money editing (experimental, current source)
 
@@ -176,7 +175,7 @@ ViceHex edits supported health and story cheat fields. Permanent god mode and ne
 
 ### Can I use ViceHex completely offline?
 
-Local analysis of decrypted JSAV files works offline. The normal encrypted PS5 save transfer workflow requires GarlicSaves.
+Yes for exported inner saves: JSAV editing, supported ASAV editing with the optional codec, comparisons and profile conversion are local. Encrypted PS5 console transfers still require GarlicSaves.
 
 ### Can I edit Xbox, VIctory or Whiplash saves?
 
@@ -196,6 +195,7 @@ The project is GPLv3-licensed. Third-party services have their own terms and ava
 
 ## Documentation
 
+- [Offline editing, ASAV setup and save conversion](docs/OFFLINE_FILES.md)
 - [Local analysis guide](docs/LOCAL_ANALYSIS.md)
 - [PS5 network troubleshooting](docs/transfer-network.md)
 - [Save-format hash database](docs/HASH_DATABASE.md)
