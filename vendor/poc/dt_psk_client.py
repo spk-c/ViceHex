@@ -4,6 +4,7 @@ import os
 import socket
 import struct
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import cmac
 from cryptography.hazmat.primitives.ciphers import algorithms
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -133,11 +134,14 @@ def recv_exact(sock, size):
 def recv_record(sock, key, nonce_prefix, sequence):
     header = recv_exact(sock, 24)
     version, wire_sequence, size = struct.unpack("<QQQ", header)
-    if version != 8 or wire_sequence != sequence or size > 0x400000:
+    if version != 8 or wire_sequence != sequence or not 16 <= size <= 0x400000 or size % 16:
         raise ValueError(f"unexpected record header: {header.hex()}")
     encrypted = recv_exact(sock, size + 16)
     nonce = nonce_prefix + struct.pack("<Q", sequence)
-    padded = AESGCM(key).decrypt(nonce, encrypted, header)
+    try:
+        padded = AESGCM(key).decrypt(nonce, encrypted, header)
+    except InvalidTag as exc:
+        raise ValueError("record authentication failed") from exc
     return unpad(padded)
 
 

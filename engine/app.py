@@ -2,7 +2,7 @@
 # the additional terms in NOTICE. See LICENSE.
 # Modified by ViceHex, 2026-11-29.
 """ViceHex local service. The web UI only talks to the /api endpoints here; see docs/API.md."""
-import json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, re, traceback, ipaddress, math, secrets, hashlib
+import json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, re, traceback, ipaddress, math, secrets, hashlib, socket
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
@@ -37,8 +37,34 @@ PORT = int(os.environ.get('VICEHEX_PORT', '7284' if OFFLINE_ONLY else '7283'))  
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
 # the VICEHEX_HOST address.
 BIND = '127.0.0.1' if OFFLINE_ONLY else os.environ.get('VICEHEX_HOST', '127.0.0.1')
-ALLOW_NETS = [ipaddress.ip_network(n.strip(), strict=False) for n in ('127.0.0.0/8' if OFFLINE_ONLY else os.environ.get('VICEHEX_ALLOW', '127.0.0.0/8')).split(',') if n.strip()]
-OK_HOSTS = ['127.0.0.1', 'localhost'] + ([BIND] if BIND not in ('', '0.0.0.0', '127.0.0.1', 'localhost') else [])
+ALLOW_NETS = [ipaddress.ip_network(n.strip(), strict=False) for n in ('127.0.0.0/8' if OFFLINE_ONLY else os.environ.get('VICEHEX_ALLOW', '127.0.0.0/8,::1/128')).split(',') if n.strip()]
+OK_HOSTS = ['127.0.0.1', 'localhost'] + (['::1'] if BIND == '::' else []) + ([BIND] if BIND not in ('', '0.0.0.0', '::', '127.0.0.1', 'localhost') else [])
+
+
+def host_literal(host):
+    return '[' + host + ']' if ':' in host else host
+
+
+def allowed_authority(authority):
+    # Match the entire authority, not a prefix. IPv6 literals must be bracketed.
+    for host in OK_HOSTS:
+        match = re.fullmatch(re.escape(host_literal(host)) + r'(?::([0-9]{1,5}))?', authority)
+        if match and (match[1] is None or 1 <= int(match[1]) <= 65535):
+            return True
+    return False
+
+
+def ui_url():
+    host = {'': '127.0.0.1', '0.0.0.0': '127.0.0.1', '::': '::1'}.get(BIND, BIND)
+    return 'http://%s:%d' % (host_literal(host), PORT)
+
+
+def make_server():
+    class LocalServer(ThreadingHTTPServer):
+        address_family = socket.AF_INET6 if ':' in BIND else socket.AF_INET
+    return LocalServer((BIND, PORT), H)
+
+
 GTA_TITLES = ['PPSA01547', 'PPSA38500', 'PPSA29660']   # GTA VI title IDs (regions); PPSA29660: GarlicSaves treats it as GTA VI too
 # the World tab's edits: world.py (time, health, armour), player.py (each character and the relationship), levels.py
 # (strength, cardio and focus), growth.py (the four capacity bars), fog.py (the map)
@@ -793,7 +819,8 @@ OFFLINE_FILES = {}  # immutable original and verified output, RAM only
 
 
 def slot_by_file(name):
-    return next((s for s in STATE['slots'] if s['file'] == name), None)
+    with LOCK:
+        return next((s for s in STATE['slots'] if s['file'] == name), None)
 
 
 def slot_bytes(slot):
@@ -856,10 +883,12 @@ def offline_restore():
 
 
 def cached(key, fn):
-    k = (STATE['session'],) + key
-    if k not in CACHE:
-        CACHE[k] = fn()
-    return CACHE[k]
+    # Serialize lookup/build and session changes; nested cache calls use the RLock.
+    with LOCK:
+        k = (STATE['session'],) + key
+        if k not in CACHE:
+            CACHE[k] = fn()
+        return CACHE[k]
 
 
 def completion_readers(b):
@@ -911,7 +940,7 @@ def completion_preview(slot, body):
 
 
 def slot_featured(slot):
-    return cached(('featured', slot['file']), lambda: savedit.featured(savedit.section(slot_bytes(slot), money.SEC_STAT)))
+    return cached(('featured', slot['file'], slot['dir']), lambda: savedit.featured(savedit.section(slot_bytes(slot), money.SEC_STAT)))
 
 
 def varying_keys():
@@ -928,7 +957,7 @@ def varying_keys():
 
 
 def slot_weapons(slot):
-    return cached(('weapons', slot['file']), lambda: savedit.weapons(savedit.section(slot_bytes(slot), money.SEC_INV)))
+    return cached(('weapons', slot['file'], slot['dir']), lambda: savedit.weapons(savedit.section(slot_bytes(slot), money.SEC_INV)))
 
 
 def slot_guns(slot):
@@ -939,7 +968,7 @@ def slot_guns(slot):
             return guns.read(slot_bytes(slot)), None
         except Exception as e:                  # a save this can't read leaves the rest of the Ammo tab working
             return None, repr(e)[:200]
-    return cached(('guns', slot['file']), build)
+    return cached(('guns', slot['file'], slot['dir']), build)
 
 
 def slot_inventory(slot):
@@ -965,7 +994,7 @@ def slot_stats(slot):
         for G in t['groups']:
             G['varies'] = [r for r in range(len(G['value'])) if (G['key'], G['base'][r], G['qual'][r], G['owner'][r]) in vk]
         return json.dumps(t, ensure_ascii=False).encode('utf-8')
-    return cached(('stats', slot['file']), build)
+    return cached(('stats', slot['file'], slot['dir']), build)
 
 
 def _completion_label(x):
@@ -1063,6 +1092,7 @@ def restore_session():
     if not slots:
         return
     with LOCK:
+        CACHE.clear()
         STATE.update(session=str(sess), user={'id': owner, 'name': names.get(owner.lower(), 'user')}, entryId=entry_id, title=title,
                      slots=slots, skipped=skipped, users=ps5_users(lib), readyToUpload=any(s['modified'] for s in slots),
                      fileCount=len(list((lib / 'Saves' / owner / title).glob('sdimg_*'))))
@@ -1239,6 +1269,7 @@ def job_download():
         raise Fail('no_story_slot')
     slots.sort(key=lambda s: s['file'])
     with LOCK:
+        CACHE.clear()
         STATE.update(session=str(sess), user={'id': owner, 'name': uname}, entryId=e['id'], title=e['title'], slots=slots, skipped=skipped,
                      users=ps5_users(lib), readyToUpload=False, fileCount=len(imgs))
     stage('ready')
@@ -1378,6 +1409,9 @@ def job_upload(target=None):
     """Send the session's saves back to the PS5: to the account they came from, or, with target (another user on this PS5,
     an 8-hex user ID), as that account's saves, signed for it first (copy_to_user)."""
     c = STATE['console']; sess = Path(STATE['session']); lib = sess / 'lib'; up = sess / 'upload'; up.mkdir(exist_ok=True)
+    from poc.dt_local_saves import pending_imports
+    if pending_imports(lib):
+        raise Fail('tool_failed', 'Interrupted save import needs recovery before upload; see docs/SAVE_RECOVERY.md')
     stage('preparing')
     user, entry_id = STATE['user'], STATE['entryId']
     if target and target.lower() != str(user['id']).lower():
@@ -1562,11 +1596,16 @@ class H(BaseHTTPRequestHandler):
             return False
         if not any(client in net for net in ALLOW_NETS):
             return False
-        host = (self.headers.get('Host') or '').split(':')[0]
-        if host not in OK_HOSTS:
+        hosts = self.headers.get_all('Host') or []
+        if len(hosts) != 1 or not allowed_authority(hosts[0]):
             return False
-        o = self.headers.get('Origin')
-        return not o or re.fullmatch(r'https?://(%s)(:\d+)?' % '|'.join(re.escape(h) for h in OK_HOSTS), o) is not None
+        origins = self.headers.get_all('Origin') or []
+        if not origins:
+            return True
+        if len(origins) != 1:
+            return False
+        scheme, separator, authority = origins[0].partition('://')
+        return separator == '://' and scheme in ('http', 'https') and allowed_authority(authority)
 
     def do_GET(self):
         if not self._local_only():
@@ -1724,6 +1763,7 @@ class H(BaseHTTPRequestHandler):
         if not self._local_only():
             return self._reject_post(403, 'forbidden')
         try:
+            self.connection.settimeout(15)
             path = self.path.split('?')[0]
             if path in ('/api/offline/inspect', '/api/offline/edit'):
                 return self._offline_post(path)
@@ -1747,20 +1787,31 @@ class H(BaseHTTPRequestHandler):
             if path not in POST_ROUTES:
                 return self._reject_post(404, 'not_found')
             n = int(self.headers.get('Content-Length') or 0)
-            if n < 0 or (OFFLINE_ONLY and n > 1024 * 1024):
+            if n < 0:
                 raise ValueError('invalid Content-Length')
-            body = json.loads(self.rfile.read(n) or b'{}') if n else {}
+            if n > (1024 * 1024 if OFFLINE_ONLY else 16 * 1024 * 1024):
+                return self._reject_post(413, 'request_too_large')
+            raw = self.rfile.read(n) if n else b''
+            if len(raw) != n:
+                raise ValueError('truncated request body')
+            body = json.loads(raw or b'{}')
             if not isinstance(body, dict):
                 raise ValueError('request body must be an object')
             if path == '/api/discover':
                 cons = discover()
                 return self._send(200, {'consoles': cons})
             if path == '/api/console':
+                with LOCK:
+                    if JOB['status'] == 'running':
+                        raise Fail('busy')
                 c = probe_host(body['host'])
                 if not c:
                     raise Fail('console_not_found')
                 with LOCK:
+                    if JOB['status'] == 'running':
+                        raise Fail('busy')
                     STATE['console'] = {'host': c['host'], 'name': c['name'], 'hostId': c['hostId'], 'firmware': c['firmware']}
+                    CACHE.clear()
                     STATE.update(session=None, slots=[], skipped=[], users=[], readyToUpload=False, user=None, entryId=None)
                     refresh_paired()
                     try:
@@ -1881,7 +1932,7 @@ def already_running():
     import urllib.request
     try:
         op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with op.open('http://127.0.0.1:%d/api/%s' % (PORT, 'offline/status' if OFFLINE_ONLY else 'state'), timeout=2) as r:
+        with op.open(ui_url() + '/api/' + ('offline/status' if OFFLINE_ONLY else 'state'), timeout=2) as r:
             data = json.loads(r.read().decode('utf-8'))
             return data.get('offlineOnly') is True if OFFLINE_ONLY else 'titles' in data
     except Exception:
@@ -1898,7 +1949,7 @@ def idle_watch():
 
 def main():
     import webbrowser
-    url = 'http://%s:%d' % (BIND if BIND not in ('', '0.0.0.0') else '127.0.0.1', PORT)
+    url = ui_url()
     open_ui = (DESKTOP or '--open' in sys.argv) and not os.environ.get('VICEHEX_NO_BROWSER')
     if already_running():                       # already running: just open the page again
         if open_ui:
@@ -1907,7 +1958,7 @@ def main():
     if not OFFLINE_ONLY:
         DATA.mkdir(parents=True, exist_ok=True)
         load_signin()                           # keep console credentials out of the offline-only service
-    srv = ThreadingHTTPServer((BIND, PORT), H)
+    srv = make_server()
     print('ViceHex running: ' + url, flush=True)
     if DEV_KEY:
         print('Using the worker key in %s (development and tests only).' % garlic.DEV_KEY_ENV, flush=True)

@@ -2,11 +2,25 @@
 
 ## 1.37.0 (preview)
 
+- Preserve prior GarlicSaves downloads on errors; persist interrupted-import recovery journals and block affected uploads.
+- Add weapon inventory round-trip, network failure and interrupted-import tests.
+
 - Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
 - Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
 - Replace JSON string matching with a linear scanner and restrict browser download URLs.
 - Real PS5 ASAV restore and Android compatibility remain unverified.
 
+- Roll back local import payload and manifests when persistence fails; retain recovery payload if rollback itself fails.
+- Add synthetic tests for all 61 cheat unlocks, collectible counters, inventory integrity and original-save restore failures.
+
+- Add synthetic level, character, challenge and meditation round-trip tests.
+- Refuse console changes during jobs; harden transfer frame lengths, echo sequencing and registry allocation bounds; omit raw request-body hex from transfer logs.
+
+- Fix IPv6 loopback binding, URL formatting and strict Host/Origin validation.
+- Repair public-key regeneration when signing with a restored private key.
+- Keep curl response headers separate from response bodies; add offline regression coverage.
+- Consume bounded local POST bodies before returning 404 and reject oversized requests.
+- Reject malformed JSAV section tables before editing, synchronize detail-cache access, and add synthetic world/fog tests.
 - Add experimental missing ammunition for pistol, revolver, SMG and shotgun when the other protagonist has a corroborated registered ammo row and the receiving protagonist owns a matching weapon.
 - Keep missing ammo separate from refill-all and cross-save copy; verify every original inventory row and registration after insertion.
 - Add a read-only inventory inspector for consumables, tools, wardrobe and vehicles; rename Ammo tab to Inventory.

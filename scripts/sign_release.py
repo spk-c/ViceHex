@@ -124,7 +124,7 @@ def sign(folder, key, pubpath):
     if pubpath.exists() and read_public(pubpath) != pub:
         raise Refused('private key does not match the trusted public key')
     if not pubpath.exists():
-        pubpath.write_text(pub.hex() + '\\n', encoding='ascii')
+        pubpath.write_text(pub.hex() + '\n', encoding='ascii')
     sums = (folder / SUMS).read_bytes()
     sig = raw_sign(seed, sums)
     del seed

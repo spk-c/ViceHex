@@ -75,8 +75,20 @@ class ApiValidationTests(unittest.TestCase):
         app.STATE.update(console={'name': 'synthetic'})
         self.check_error('/api/unknown?x=1', {}, 404, 'not_found')
 
+    def test_unknown_route_with_invalid_json(self):
+        self.check_error('/api/unknown', '{', 404, 'not_found', raw=True)
+
+    def test_oversized_body_refused_before_read(self):
+        self.check_error('/api/patch', '', 413, 'request_too_large', raw=True,
+                         headers={'Content-Length': str(16 * 1024 * 1024 + 1)})
+
     def test_unknown_route_still_checks_origin(self):
         self.check_error('/api/unknown', {}, 403, 'forbidden', headers={'Origin': 'https://invalid.example'})
+
+    def test_console_switch_refused_during_job(self):
+        with patch.dict(app.JOB, status='running'), patch.object(app, 'probe_host') as probe:
+            self.check_error('/api/console', {'host': '127.0.0.1'}, 409, 'busy')
+            probe.assert_not_called()
 
     def test_patch_invalid_slot(self):
         for slot in ([], {}, 1, ''):

@@ -19,7 +19,8 @@ USAGE = """usage: vicehex [--offline] [--open] [--no-browser] [--port N] [--host
   --host ADDRESS    address to serve the UI on (default 127.0.0.1, this computer only).
                     Use your computer's LAN address to open the editor from another device.
   --allow NETWORKS  comma-separated networks allowed to use the UI, e.g. 192.168.1.0/24.
-                    Defaults to this computer, plus the --host address's /24 when --host is a LAN address."""
+                    Defaults to loopback, plus the --host IPv4 LAN /24.
+                    IPv6 LAN access requires an explicit --allow network."""
 
 
 def _fix_stdio():
@@ -69,7 +70,11 @@ def _options(argv):
         try:
             ip = ipaddress.ip_address(host)
             if not ip.is_loopback and not ip.is_unspecified:
-                os.environ['VICEHEX_ALLOW'] = '127.0.0.0/8,%s' % ipaddress.ip_network('%s/24' % host, strict=False)
+                if ip.version == 4:
+                    os.environ['VICEHEX_ALLOW'] = '127.0.0.0/8,::1/128,%s' % ipaddress.ip_network('%s/24' % host, strict=False)
+                else:
+                    # No implicit IPv6 LAN grant (an IPv6 /24 is far too broad).
+                    os.environ['VICEHEX_ALLOW'] = '127.0.0.0/8,::1/128'
         except ValueError:
             raise SystemExit('--host must be an IP address, for example 192.168.1.20')
 

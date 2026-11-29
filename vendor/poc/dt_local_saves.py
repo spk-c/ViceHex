@@ -3,9 +3,10 @@ import argparse
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
-from poc.dt_layout import PROFILE_FOLDERS, profile_root, metadata_file, manifest_ids, existing_payload
+from poc.dt_layout import PROFILE_FOLDERS, profile_root, metadata_file, manifest_ids, existing_payload, root_manifest, entry_manifest
 from poc.dt_metadata import infer_title_id, load_manifest, persist_manifest_entry
 
 
@@ -101,27 +102,106 @@ def export_save(assets, entry_id, filename, destination):
 
 
 
+def _sync_file(path):
+    with path.open("r+b") as stream:
+        os.fsync(stream.fileno())
+
+
+def _sync_directory(path):
+    # Directory metadata flushing is available on POSIX, not through this API
+    # on Windows. Do not promise power-loss atomicity across filesystems.
+    if os.name == "posix":
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def pending_imports(root):
+    """Recovery journals left by an interrupted local import."""
+    return sorted(Path(root).rglob(".vicehex-import-*/pending.json"))
+
+
 def import_save(assets, entry_id, filename, source):
     """Replace selected save."""
     assets = profile_root(Path(assets).expanduser())
-    _, _, _, target = selected_file(assets, entry_id, filename)
+    actual_id, _, _, target = selected_file(assets, entry_id, filename)
     source = Path(source).expanduser()
+    if pending_imports(target.parent):
+        raise ValueError("An interrupted import needs recovery before another import; see docs/SAVE_RECOVERY.md")
     if not source.is_file() or source.stat().st_size <= 0:
         raise ValueError("the import image is missing or empty")
     if source.resolve() == target.resolve():
         raise ValueError("the import source and destination are the same file")
-    temporary = target.with_name(target.name + ".import.tmp")
-    shutil.copyfile(source, temporary)
+    # Stage in the same directory so replacement is atomic. Retain the previous
+    # payload and both manifest files until validation and persistence succeed.
+    manifests = (root_manifest(assets), entry_manifest(assets, actual_id))
+    snapshots = {p: p.read_bytes() if p.exists() else None for p in manifests}
+    directory = Path(tempfile.mkdtemp(prefix=".vicehex-import-", dir=target.parent))
+    keep_recovery = False
     try:
-        with temporary.open("r+b") as stream:
-            os.fsync(stream.fileno())
+        temporary = directory / "incoming"
+        backup = directory / "previous"
+        shutil.copyfile(source, temporary)
+        shutil.copyfile(target, backup)
+        _sync_file(temporary)
+        _sync_file(backup)
+        # Keep recovery metadata on disk before the original payload is replaced.
+        journal = {"target": str(target.resolve()), "manifests": []}
+        for index, (path, content) in enumerate(snapshots.items()):
+            name = None
+            if content is not None:
+                name = "manifest-%d" % index
+                snapshot = directory / name
+                snapshot.write_bytes(content)
+                _sync_file(snapshot)
+            journal["manifests"].append({"path": str(path.resolve()), "backup": name})
+        marker = directory / "pending.json"
+        marker.write_text(json.dumps(journal, indent=2), encoding="utf-8")
+        _sync_file(marker)
+        _sync_directory(directory)
+        _sync_directory(target.parent)
+        keep_recovery = True
         os.replace(temporary, target)
-        actual_id, entry = load_manifest(assets, entry_id)
-        persist_manifest_entry(assets, actual_id, entry)
-        return public_entry(actual_id, entry)
+        try:
+            actual_id, entry = load_manifest(assets, entry_id)
+            persist_manifest_entry(assets, actual_id, entry)
+            result = public_entry(actual_id, entry)
+        except Exception:
+            # Restore the prior payload and any partially updated manifests.
+            # This handles ordinary exceptions, not power loss or process death.
+            try:
+                # Keep the backup until *all* rollback steps succeed.
+                shutil.copyfile(backup, temporary)
+                os.replace(temporary, target)
+                for path, content in snapshots.items():
+                    if content is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+                            staged = Path(stream.name)
+                            stream.write(content)
+                        try:
+                            os.replace(staged, path)
+                        finally:
+                            staged.unlink(missing_ok=True)
+            except Exception as rollback_error:
+                keep_recovery = True
+                raise RuntimeError("Import rollback failed; previous payload retained in " + str(directory)) from rollback_error
+            keep_recovery = False
+            raise
+        _sync_file(target)
+        for path in snapshots:
+            if path.exists():
+                _sync_file(path)
+                _sync_directory(path.parent)
+        _sync_directory(target.parent)
+        keep_recovery = False
+        return result
     finally:
-        if temporary.exists():
-            temporary.unlink()
+        if not keep_recovery:
+            shutil.rmtree(directory, ignore_errors=True)
 
 
 def main():
