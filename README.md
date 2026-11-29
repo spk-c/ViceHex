@@ -8,7 +8,7 @@
   <strong>Edit Grand Theft Auto VI story-mode saves — PS5 without jailbreak, Xbox / VIctory local file support in development.</strong>
 </p>
 
-<p align="center"><a href="README.de.md">Deutsch</a> · <a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a></p>
+<p align="center"><a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a></p>
 
 <p align="center">
   <a href="https://github.com/spk-c/ViceHex/releases"><img alt="Downloads and releases" src="https://img.shields.io/github/v/release/spk-c/ViceHex?include_prereleases&label=download"></a>
