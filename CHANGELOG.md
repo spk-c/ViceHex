@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.37.1 (preview)
+
+- Ship the audit fixes and recovery safeguards merged after the original 1.37.0 tag.
+- Add native package smoke tests for the isolated offline service, including file inspection and blocked console routes.
+- Include interrupted-import recovery instructions in desktop packages.
+- Include the new offline launchers and verified ASAV extract/repack workflow from main.
+- PS5 and real ASAV end-to-end compatibility remain unverified.
+
 ## 1.37.0 (preview)
 
 - Preserve prior GarlicSaves downloads on errors; persist interrupted-import recovery journals and block affected uploads.

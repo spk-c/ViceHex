@@ -5,6 +5,9 @@
 - Verified original backup and edited copy downloads; advanced file tools and CLI.
 - Optional ASAV codec supplied separately (see docs/OFFLINE_FILES.md); no external codec or console helper is redistributed.
 - JSON scanner and download hardening.
+- Offline desktop launchers and verified ASAV extract/repack workflow (external pinned codec required).
+- Experimental missing ammunition and read-only registered inventory inspector.
+- Native package smoke checks for the isolated offline service.
 - Audit fixes for IPv6, signing, save-container validation, transfer framing and local import recovery. See docs/SAVE_RECOVERY.md.
 - Includes the new compact editor layout and experimental existing bed-stash / empty-bank edits from main (synthetic tests; not verified on PS5).
 
