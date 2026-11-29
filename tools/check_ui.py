@@ -30,8 +30,16 @@ window.addEventListener('DOMContentLoaded',()=>{
       assert([...document.querySelectorAll('.char-art img')].every(i=>i.complete&&i.naturalWidth>0),'portraits loaded');
     }else{
       assert(query('#tab-money')?.getAttribute('aria-selected')==='true','money selected');
-      assert(query('input[data-edit=money]')?.value==='50000','draft value retained');
-      assert(query('[data-face="0:1"]')?.textContent.includes('50,000'),'bank preview updated');
+      assert(query('input[data-edit=money]')?.value===demoValue,'draft value retained');
+      if(profile==='stash') {
+        assert(document.querySelectorAll('input[data-edit=money]').length===1,'only stash is writable');
+        assert(query('input[data-edit=money]')?.dataset.idx==='4','stash row selected');
+        assert(query('.section-head .risk.caution'),'experimental warning visible');
+      } else {
+        const expected=profile==='empty-bank'?'12,000':'50,000';
+        assert(query('[data-face="0:1"]')?.textContent.includes(expected),'bank preview updated');
+        if(profile==='empty-bank') assert(query('.section-head .risk.caution'),'experimental warning visible');
+      }
       assert(query('#pending')&&!query('#pending').hidden,'pending review bar shown');
       const tab=query('#tab-money');
       tab?.focus();
@@ -54,14 +62,14 @@ def main():
         page = root / 'ui/index.html'
         page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
         for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
-            for phase in (0, 2):
+            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank')):
                 run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
                                       '--allow-file-access-from-files', f'--window-size={width},{height}',
-                                      '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}'],
+                                      '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}&profile={profile}'],
                                      capture_output=True, check=True, timeout=30)
                 found = re.search(r'data-ui-result="([^"]+)"', run.stdout.decode('utf-8', errors='replace'))
                 result = found.group(1) if found else 'No browser test result'
-                print(f'{width}x{height}, phase {phase}: {result}', flush=True)
+                print(f'{width}x{height}, {profile}, phase {phase}: {result}', flush=True)
                 if result != 'PASS':
                     raise SystemExit(1)
 

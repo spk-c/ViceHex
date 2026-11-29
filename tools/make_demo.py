@@ -13,8 +13,12 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MOCK = r"""<script>
 const phase = Number(new URL(location.href).searchParams.get('phase') || 0);
+const profile = new URL(location.href).searchParams.get('profile') || 'normal';
 const file = 'sdimg_sce_sdmemory';
 const state = {version:'__VICEHEX_VERSION__',console:{name:'Demo PS5',host:'192.0.2.10'},network:{ok:true},garlic:{signedIn:true,username:'Demo'},paired:true,hasSession:true,entryId:'demo',user:{name:'Demo player'},slots:[{file,revision:1,subtitle:'(Autosave) Vice City - demo',items:[{kind:'bank',inv:0,idx:1,value:12500,max:85000,maxStacks:85000},{kind:'cash',inv:0,idx:2,value:750,max:5000},{kind:'cash',inv:1,idx:3,value:1200,max:5000}]}],job:{status:'idle'},readyToUpload:false};
+if(profile==='stash') {state.slots[0].items.forEach(x=>x.readOnly=true);state.slots[0].items.push({kind:'stash',inv:0,idx:4,value:1000,max:20000,experimental:true,readOnly:false});}
+if(profile==='empty-bank') Object.assign(state.slots[0].items[0],{value:0,max:15000,maxStacks:15000,emptyAccount:true,experimental:true});
+const demoValue=profile==='stash'?'2000':profile==='empty-bank'?'12000':'50000';
 const levels = {characters:['lucia','jason'].map(key=>({key,levels:{muscle:{value:2,max:4},cardio:{value:1,max:3},focus:{value:2,max:3}}}))};
 const realFetch=window.fetch;
 window.fetch=async (url,opts)=>{
@@ -26,7 +30,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  const badge=document.createElement('div');badge.textContent='DEMO - SYNTHETIC DATA - NO CONSOLE CONNECTED';
  badge.style='background:#253832;color:#b8e4d7;border-bottom:1px solid #49635b;text-align:center;padding:6px 12px;font:600 11px/1.3 Arial';document.body.prepend(badge);
  if(phase>0)setTimeout(()=>document.querySelector('[data-tab="money"]')?.click(),500);
- if(phase>1)setTimeout(()=>{let field=document.querySelector('input[data-edit="money"]');if(field){field.value='50000';field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}},1050);
+ if(phase>1)setTimeout(()=>{let field=document.querySelector('input[data-edit="money"]');if(field){field.value=demoValue;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));}},1050);
 });
 </script>"""
 MOCK = MOCK.replace('__VICEHEX_VERSION__', re.search(r"VERSION = '([0-9.]+)'",

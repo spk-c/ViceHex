@@ -45,7 +45,7 @@ If ViceHex is useful to you, consider starring the repository to follow its deve
 
 | Feature | What you can edit |
 |---|---|
-| Money | BuckMe bank balance and money boxes |
+| Money | BuckMe bank balance and money boxes; experimental existing bed stash and existing empty checking account support |
 | Weapons and ammo | Character inventories, guns, grenades and ammunition |
 | Health and armour | Health, armour and character attributes |
 | Skills and stats | Strength, cardio, focus, growth capacities and save statistics |
@@ -112,6 +112,10 @@ The launch scripts create an isolated Python environment and install dependencie
 ## Offline file workspace (experimental)
 
 Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism.
+
+## Advanced money editing (experimental, current source)
+
+Existing bed stash and empty checking-account profiles are detected only when the inventory and statistic mirrors agree. Other balances are locked for the stash profile. Empty checking-account edits can fill existing, known boxes but cannot create accounts or upgrade bank limits. These new paths have synthetic regression tests; ViceHex has not yet verified them on a PS5. See [advanced money research](docs/ADVANCED_MONEY.md).
 
 ## Offline JSAV analysis
 

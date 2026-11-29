@@ -7,6 +7,10 @@
 - Replace JSON string matching with a linear scanner and restrict browser download URLs.
 - Real PS5 ASAV restore and Android compatibility remain unverified.
 
+- Add experimental existing bed-stash editing and filling already-existing empty checking boxes with corroborated money mirrors.
+- Refuse ambiguous, unregistered or incompatible layouts, combined experimental money edits and automatic copying of these edits between saves.
+- Add 14 synthetic money regression tests and eight additional browser checks.
+
 - Refine the editor into a compact workspace with a unified save selector and section navigation, clearer typography, restrained colours, and mobile layouts.
 - Retain all edit and risk semantics, add vertical keyboard navigation and preserve sidebar scroll position.
 - Add a synthetic browser smoke test at four viewport sizes and refresh the demo screenshots.
