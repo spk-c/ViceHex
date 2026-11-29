@@ -76,6 +76,78 @@ def probe(data):
     return result
 
 
+ARCHIVE_MAX_FILES = 16
+ARCHIVE_MAX_PAYLOAD = 256 * 1024 * 1024
+ARCHIVE_MAX_SIZE = ARCHIVE_MAX_PAYLOAD + 1024 * 1024
+ARCHIVE_MANIFEST_MAX = 128 * 1024
+
+
+def archive_entries(data):
+    """Read only our numbered, uncompressed backup format; no filesystem extraction."""
+    import io
+    import re
+    import zipfile
+    if not 0 < len(data) <= ARCHIVE_MAX_SIZE:
+        raise ValueError("Invalid archive size")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        infos = archive.infolist()
+        if not 2 <= len(infos) <= ARCHIVE_MAX_FILES + 1:
+            raise ValueError("Invalid archive member count")
+        names = [x.filename for x in infos]
+        if len(set(names)) != len(names) or "manifest.json" not in names:
+            raise ValueError("Missing or duplicate archive members")
+        for item in infos:
+            if (item.is_dir() or item.flag_bits & 1 or item.compress_type != zipfile.ZIP_STORED
+                    or item.compress_size != item.file_size):
+                raise ValueError("Only unencrypted, stored ViceHex archive members are supported")
+            if item.filename != "manifest.json" and not re.fullmatch(r"[0-9]{2}\.(jsav|asav)", item.filename):
+                raise ValueError("Unexpected archive member")
+        manifest_info = archive.getinfo("manifest.json")
+        if not 0 < manifest_info.file_size <= ARCHIVE_MANIFEST_MAX:
+            raise ValueError("Invalid archive manifest size")
+        manifest = json.loads(archive.read(manifest_info))
+        if not isinstance(manifest, dict) or type(manifest.get("originals")) is not bool:
+            raise ValueError("Invalid ViceHex archive manifest")
+        rows = manifest.get("files")
+        if not isinstance(rows, list) or not 1 <= len(rows) <= ARCHIVE_MAX_FILES:
+            raise ValueError("Invalid archive file list")
+        if len(rows) + 1 != len(infos):
+            raise ValueError("Archive and manifest member counts differ")
+        seen = set()
+        total = 0
+        for n, row in enumerate(rows, 1):
+            if not isinstance(row, dict) or row.get("format") not in ("JSAV", "ASAV"):
+                raise ValueError("Invalid archive file entry")
+            expected = "%02d.%s" % (n, row["format"].lower())
+            if row.get("file") != expected or expected not in names:
+                raise ValueError("Unexpected archive member name")
+            name = row.get("originalName")
+            if not isinstance(name, str) or not 0 < len(name) <= 160:
+                raise ValueError("Invalid original filename")
+            for key in ("sha256", "originalSha256"):
+                if not isinstance(row.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", row[key]):
+                    raise ValueError("Invalid archive digest")
+            if manifest["originals"] and row["sha256"] != row["originalSha256"]:
+                raise ValueError("Original archive digest mismatch")
+            if row["sha256"] in seen:
+                raise ValueError("Duplicate save in archive")
+            seen.add(row["sha256"])
+            size = archive.getinfo(expected).file_size
+            if not 0 < size <= MAX_SIZE:
+                raise ValueError("Invalid archived save size")
+            total += size
+            if total > ARCHIVE_MAX_PAYLOAD:
+                raise ValueError("Archive exceeds payload budget")
+        # No writes or extraction. All checks precede member reads.
+        entries = []
+        for row in rows:
+            raw = archive.read(row["file"])
+            if len(raw) != archive.getinfo(row["file"]).file_size or sha(raw) != row["sha256"] or kind(raw) != row["format"]:
+                raise ValueError("Archived save digest or format mismatch")
+            entries.append((raw, row["originalName"]))
+        return entries
+
+
 def codec(path=None):
     """Use a separately supplied, exact-version codec; never fetch or execute arbitrary uploads."""
     path = path or os.environ.get(CODEC_ENV)

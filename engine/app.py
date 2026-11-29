@@ -832,7 +832,7 @@ def slot_bytes(slot):
     return (Path(slot['dir']) / slot['inner']).read_bytes()
 
 
-def offline_import(data, name):
+def offline_prepare(data, name):
     plain = offline_save.decode(data)
     # Use the same readers as a console download; no fake account or metadata.
     info = money.scan(plain)
@@ -843,24 +843,52 @@ def offline_import(data, name):
             'account': None, 'items': info['items'], 'ledger': info['ledger'], 'ammo': ammo,
             'modified': False, 'changes': [], 'applied': None,
             'format': offline_save.kind(data), 'originalSha256': offline_save.sha(data)}
+    return slot, {'original': data, 'plain': plain, 'output': data}
+
+
+def offline_import_many(files):
+    """Verify every file before changing the workspace; no partial ZIP import."""
     with LOCK:
         if JOB['status'] == 'running':
             raise Fail('busy')
-        if len(OFFLINE_FILES) >= OFFLINE_MAX_FILES:
+        if len(OFFLINE_FILES) + len(files) > OFFLINE_MAX_FILES:
             raise ValueError('Offline workspace file limit reached (16 files)')
-        if sum(len(e['original']) + len(e['plain']) for e in OFFLINE_FILES.values()) + len(data) + len(plain) > OFFLINE_MAX_BYTES:
-            raise ValueError('Offline workspace memory limit reached (256 MiB input + decoded data)')
-        if any(e['original'] == data for e in OFFLINE_FILES.values()):
-            raise ValueError('This save is already in the workspace')
-        OFFLINE_FILES[key] = {'original': data, 'plain': plain, 'output': data}
+        used = sum(len(e['original']) + len(e['plain']) for e in OFFLINE_FILES.values())
+        outputs = sum(len(e['output']) for e in OFFLINE_FILES.values())
+        seen = {offline_save.sha(e['original']) for e in OFFLINE_FILES.values()}
+        staged = []
+        for data, name in files:
+            digest = offline_save.sha(data)
+            if digest in seen:
+                raise ValueError('This save is already in the workspace')
+            if used + len(data) > OFFLINE_MAX_BYTES or outputs + len(data) > OFFLINE_MAX_BYTES:
+                raise ValueError('Offline workspace memory limit reached')
+            slot, entry = offline_prepare(data, name)
+            used += len(data) + len(entry['plain'])
+            outputs += len(data)
+            if used > OFFLINE_MAX_BYTES:
+                raise ValueError('Offline workspace memory limit reached (256 MiB input + decoded data)')
+            staged.append((slot, entry))
+            seen.add(digest)
+        for slot, entry in staged:
+            key = slot['file']
+            OFFLINE_FILES[key] = entry
+            if not STATE['session']:
+                STATE.update(session=key, entryId=key)
+            STATE['slots'].append(slot)
         CACHE.clear()
-        if not STATE['session']:
-            STATE.update(session=key, entryId=key)
-        STATE['slots'].append(slot)
         STATE['fileCount'] = len(STATE['slots'])
         STATE['readyToUpload'] = any(x['modified'] for x in STATE['slots'])
         JOB.update(kind=None, status='idle', stage=None, error=None)
     return public_state()
+
+
+def offline_import(data, name):
+    return offline_import_many([(data, name)])
+
+
+def offline_import_archive(data):
+    return offline_import_many(offline_save.archive_entries(data))
 
 
 def offline_patch_many(items):
@@ -1859,20 +1887,22 @@ class H(BaseHTTPRequestHandler):
             path = self.path.split('?')[0]
             if path in ('/api/offline/inspect', '/api/offline/edit', '/api/offline/probe', '/api/offline/compare'):
                 return self._offline_post(path)
-            if OFFLINE_ONLY and path == '/api/offline/import':
+            if OFFLINE_ONLY and path in ('/api/offline/import', '/api/offline/import-archive'):
                 if self.headers.get('Content-Type') != 'application/octet-stream':
                     return self._reject_post(415, 'expected_binary')
                 n = int(self.headers.get('Content-Length') or 0)
-                if not 0 < n <= offline_save.MAX_SIZE:
-                    return self._send(413, {'error': 'invalid_size'})
+                is_archive = path == '/api/offline/import-archive'
+                limit = offline_save.ARCHIVE_MAX_SIZE if is_archive else offline_save.MAX_SIZE
+                if not 0 < n <= limit:
+                    return self._reject_post(413, 'invalid_size')
                 data = self.rfile.read(n)
                 if len(data) != n:
                     raise ValueError('incomplete file')
                 from urllib.parse import unquote
                 name = unquote(self.headers.get('X-ViceHex-Name') or 'story-save')
                 try:
-                    return self._send(200, offline_import(data, name))
-                except (ValueError, money.SaveError, OSError, KeyError, TypeError, IndexError, struct.error) as e:
+                    return self._send(200, offline_import_archive(data) if is_archive else offline_import(data, name))
+                except (ValueError, money.SaveError, OSError, KeyError, TypeError, IndexError, struct.error, zipfile.BadZipFile, RecursionError) as e:
                     return self._send(400, {'error': 'offline_invalid', 'detail': str(e)})
             if OFFLINE_ONLY and path not in ('/api/patch', '/api/patch-many', '/api/copy-edits', '/api/restore', '/api/preview', '/api/stunt-edits', '/api/offline/remove'):
                 return self._reject_post(403, 'offline_only')
