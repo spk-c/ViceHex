@@ -1,23 +1,29 @@
-## ViceHex 1.38.0 - PS5, Xbox, VIctory and Whiplash save tools (Public Beta)
+## ViceHex 1.38.1 - Save integrity and stability update (Public Beta)
 
-### New local save workflows
+### Bug fixes and reliability
 
-- Edit exported Xbox-format ASAV v2 story saves in the offline editor with the optional, separately supplied SHA-256-pinned codec.
-- Detect local VIctory profiles and import both native profile ZIPs and complete title-directory backups (7952987A/), including compatible Whiplash backups.
-- Preserve other save slots and profile storage, omit crash logs and diagnostic files, and create a verified original ZIP backup before exporting a replacement.
-- Convert a PS5 inner ASAV v1, supported chives.dat or decrypted JSAV into an existing compatible Xbox/VIctory destination slot. The dedicated workflow produces a complete import ZIP, preserving destination metadata and checking the decoded payload.
-- Inspect and compare inner saves, export verified copies, and manage multiple files in the local workspace.
+- Fix reopening archives containing identical edited saves and validate archives before export.
+- Keep jobs busy until process cleanup completes, including failure paths.
+- Reject unsupported nonzero JSAV trailing data rather than silently discarding it.
+- Persist PS5 edit metadata tied to the exact encrypted image before library import.
+- Verify ASAV slot and title identity during edit, repack and destination-template conversion.
+- Add conventional non-Windows VIctory data-path fallbacks; explicit root overrides remain supported.
+- Bound cloud ZIP extraction, reject ambiguous archive paths and stage encrypted images before atomic replacement.
+- Retire completed recovery journal markers before deleting backup payloads.
+- Bound staged batch outputs and serialize expensive offline HTTP requests.
 
-### Editor and reliability
+### Additional editor improvements since 1.38.0
 
-- Experimental CRC-verified vehicle plate editing, component inspection, light-state resets, and isolated condition/fuel candidates. The latter are not confirmed as repair or refuel operations.
-- Experimental missing ammunition, registered inventory inspection, existing bed stash and empty checking-account edits.
-- IPv6, signing, transfer framing, malformed-save validation, download and interrupted-import recovery fixes.
-- Native desktop smoke checks for the normal and offline services and wrapped ZIP recognition.
+- Import verified multi-save backup archives into the offline workspace.
+- Read-only character outfit and cached-kit inspection, with experimental cleaning of named dirt/sweat fields.
+- Vehicle association inspection, observed RGB-like presets and experimental repair-cost reset. These are not verified paint, repair or fuel commands.
+- Updated documentation and project website for PS5, Xbox, VIctory and Whiplash.
 
-### Compatibility
+### Validation and limitations
 
-A real Whiplash backup containing three story slots passed direct import, edit, re-encode and export verification, and the maintainer reported a successful practical test. General game-loading compatibility and cross-platform conversions remain experimental. No direct Xbox console/cloud transfer, GTA Online support or PS5 system-container reconstruction is provided. Encrypted PS5 console transfers still use GarlicSaves. The optional ASAV codec is not bundled. Keep untouched original backups and work on copies.
+All six confirmed findings from the 1.38 audit have regression coverage. Three real Whiplash story slots passed edit, re-encode, repack, same-format template conversion and ZIP export checks without modifying the original. Live PS5/GarlicSaves tests of the new fixes, actual non-Windows VIctory installation paths and general cross-platform gameplay conversion remain unverified.
+
+Local exported Xbox-format ASAV v2 editing and PS5-to-compatible-profile conversion require the optional separately supplied pinned codec. No direct Xbox console/cloud transfer or PS5 outer system-container reconstruction. Encrypted PS5 console transfers still use GarlicSaves. Keep original backups.
 
 Windows x64, Linux x64 and macOS ARM64/x64 desktop previews. See docs/OFFLINE_FILES.md and docs/SAVE_RECOVERY.md.
 

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.38.1 (preview)
+
+- Add atomic import of verified ViceHex multi-save archives and updated cross-platform documentation.
 
 - Keep jobs busy until process cleanup completes, including error paths; serialize cancellation and process registration.
 - Reopen archives containing identical edited saves; validate exported archives and bound staged batch output and serialize expensive offline HTTP requests.
@@ -8,8 +10,6 @@
 - Persist PS5 edit metadata tied to the encrypted image digest before library import; restore metadata only for the matching image.
 - Add non-Windows VIctory data-path fallbacks and explicit offline.js syntax checks.
 - Bound GarlicSaves ZIP extraction and atomically replace verified encrypted result files; retire completed recovery markers before deleting backup files.
-
-## 1.38.0 (preview)
 
 - Add an Appearance tab with read-only saved outfit and cached kit inspection, and experimental character cleaning that changes only the three named dirt/sweat scalars.
 - Include offline export support, four regression tests and four additional responsive browser checks.
@@ -21,6 +21,8 @@
 - Add an experimental observed RGB-triplet selector (not verified paint), read-only vehicle component hashes and registered inventory SaveKey associations.
 - Extend the local vehicle comparison tool with model, component and RGB-candidate differences.
 - Record the maintainer's successful follow-up console report without claiming separately confirmed repair or fuel behavior.
+
+## 1.38.0 (preview)
 
 - Accept full VIctory title-directory backups, normalize saves/storage paths, and omit diagnostic data. A real community backup with three story slots passed decode/edit/export checks and the maintainer reported a successful practical test.
 

@@ -32,7 +32,7 @@ if DESKTOP and not DATA.exists() and (APP_SUPPORT / 'SaveGarage').is_dir():
 # GarlicTransfer (Electron) user-data folder, used to reuse a pairing it already made.
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 OFFLINE_ONLY = os.environ.get('VICEHEX_OFFLINE_ONLY') == '1'
-VERSION = '1.38.0'
+VERSION = '1.38.1'
 PORT = int(os.environ.get('VICEHEX_PORT', '7284' if OFFLINE_ONLY else '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless VICEHEX_HOST says otherwise. VICEHEX_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
