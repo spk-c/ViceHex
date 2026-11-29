@@ -816,6 +816,8 @@ def read_slot(name, top):
 # ---------------- detail data for the editor ----------------
 CACHE = {}
 OFFLINE_FILES = {}  # immutable original and verified output, RAM only
+OFFLINE_MAX_FILES = 16
+OFFLINE_MAX_BYTES = 256 * 1024 * 1024
 
 
 def slot_by_file(name):
@@ -844,42 +846,106 @@ def offline_import(data, name):
     with LOCK:
         if JOB['status'] == 'running':
             raise Fail('busy')
-        OFFLINE_FILES.clear()
+        if len(OFFLINE_FILES) >= OFFLINE_MAX_FILES:
+            raise ValueError('Offline workspace file limit reached (16 files)')
+        if sum(len(e['original']) + len(e['plain']) for e in OFFLINE_FILES.values()) + len(data) + len(plain) > OFFLINE_MAX_BYTES:
+            raise ValueError('Offline workspace memory limit reached (256 MiB input + decoded data)')
+        if any(e['original'] == data for e in OFFLINE_FILES.values()):
+            raise ValueError('This save is already in the workspace')
         OFFLINE_FILES[key] = {'original': data, 'plain': plain, 'output': data}
         CACHE.clear()
-        STATE.update(session=key, entryId=key, slots=[slot], fileCount=1, readyToUpload=False)
+        if not STATE['session']:
+            STATE.update(session=key, entryId=key)
+        STATE['slots'].append(slot)
+        STATE['fileCount'] = len(STATE['slots'])
+        STATE['readyToUpload'] = any(x['modified'] for x in STATE['slots'])
         JOB.update(kind=None, status='idle', stage=None, error=None)
     return public_state()
 
 
+def offline_patch_many(items):
+    """Prepare every output before committing any changes to the RAM workspace."""
+    staged = []
+    for n, (slot_file, edits) in enumerate(items, 1):
+        slot = slot_by_file(slot_file)
+        if not slot:
+            raise Fail('bad_slot')
+        stage('patching', slotFile=slot_file, slotIndex=n, slotCount=len(items))
+        entry = OFFLINE_FILES[slot_file]
+        try:
+            out, report = offline_save.edit(entry['original'], edits)
+            changes = summarize(report['edits'])
+        except (ValueError, money.SaveError) as e:
+            raise Fail('save_' + str(e))
+        staged.append((slot, entry, out, report, edits, changes))
+    with LOCK:
+        new_sizes = {slot['file']: len(out) for slot, entry, out, report, edits, changes in staged}
+        if sum(new_sizes.get(key, len(entry['output'])) for key, entry in OFFLINE_FILES.items()) > OFFLINE_MAX_BYTES:
+            raise Fail('offline_output_limit')
+        for slot, entry, out, report, edits, changes in staged:
+            entry.update(output=out, report=report)
+            slot.update(modified=report['changed'], applied=edits if report['changed'] else None,
+                        changes=changes, outputSha256=report['outputSha256'])
+        STATE['readyToUpload'] = any(x['modified'] for x in STATE['slots'])
+    stage('ready_to_upload', slotFile=None, slotIndex=None, slotCount=None)
+
+
 def offline_patch(slot_file, edits):
-    slot = slot_by_file(slot_file)
-    if not slot:
-        raise Fail('bad_slot')
-    stage('patching')
-    entry = OFFLINE_FILES[slot_file]
-    try:
-        out, report = offline_save.edit(entry['original'], edits)
-    except (ValueError, money.SaveError) as e:
-        raise Fail('save_' + str(e))
-    with LOCK:
-        entry.update(output=out, report=report)
-        slot.update(modified=report['changed'], applied=edits if report['changed'] else None,
-                    changes=summarize(report['edits']), outputSha256=report['outputSha256'])
-        STATE['readyToUpload'] = report['changed']
-    stage('ready_to_upload')
+    offline_patch_many([(slot_file, edits)])
 
 
-def offline_restore():
+def offline_restore(slot_file=None):
     with LOCK:
-        for slot in STATE['slots']:
+        slots = [slot_by_file(slot_file)] if slot_file else STATE['slots']
+        if not all(slots):
+            raise Fail('bad_slot')
+        for slot in slots:
             entry = OFFLINE_FILES[slot['file']]
             entry['output'] = entry['original']
             entry.pop('report', None)
             slot.update(modified=False, applied=None, changes=[])
             slot.pop('outputSha256', None)
-        STATE['readyToUpload'] = False
-    stage('ready_to_upload')
+        STATE['readyToUpload'] = any(x['modified'] for x in STATE['slots'])
+    stage('ready_to_upload', slotFile=slot_file)
+
+
+def offline_remove(slot_file):
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        slot = slot_by_file(slot_file)
+        if not slot:
+            raise Fail('bad_slot')
+        del OFFLINE_FILES[slot_file]
+        STATE['slots'].remove(slot)
+        CACHE.clear()
+        STATE['fileCount'] = len(STATE['slots'])
+        STATE['readyToUpload'] = any(x['modified'] for x in STATE['slots'])
+        if not STATE['slots']:
+            STATE.update(session=None, entryId=None)
+        return public_state()
+
+
+def offline_archive(original=False):
+    """ZIP of original or current files, with collision-free generated member names."""
+    import io
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        entries = [(dict(slot), OFFLINE_FILES[slot['file']]['original' if original else 'output'])
+                   for slot in STATE['slots']]
+    if not entries:
+        raise Fail('no_session')
+    manifest = []
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_STORED) as z:
+        for n, (slot, data) in enumerate(entries, 1):
+            name = '%02d.%s' % (n, slot['format'].lower())
+            z.writestr(name, data)
+            manifest.append({'file': name, 'originalName': slot['subtitle'], 'format': slot['format'],
+                             'sha256': offline_save.sha(data), 'originalSha256': slot['originalSha256']})
+        z.writestr('manifest.json', json.dumps({'originals': original, 'files': manifest}, indent=2))
+    return buffer.getvalue()
 
 
 def cached(key, fn):
@@ -1625,6 +1691,12 @@ class H(BaseHTTPRequestHandler):
             LAST_SEEN['t'] = time.time()
             return self._send(200, {'offlineOnly': OFFLINE_ONLY, 'version': VERSION})
         if OFFLINE_ONLY:
+            if path == '/api/offline/archive':
+                try:
+                    return self._send(200, raw=offline_archive((parse_qs(url.query).get('original') or [''])[0] == '1'),
+                                      ctype='application/zip')
+                except Fail as e:
+                    return self._send(409, {'error': e.code})
             if path == '/api/offline/export':
                 q = parse_qs(url.query)
                 with LOCK:
@@ -1789,9 +1861,9 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, offline_import(data, name))
                 except (ValueError, money.SaveError, OSError, KeyError, TypeError, IndexError, struct.error) as e:
                     return self._send(400, {'error': 'offline_invalid', 'detail': str(e)})
-            if OFFLINE_ONLY and path not in ('/api/patch', '/api/restore', '/api/preview', '/api/stunt-edits'):
+            if OFFLINE_ONLY and path not in ('/api/patch', '/api/patch-many', '/api/copy-edits', '/api/restore', '/api/preview', '/api/stunt-edits', '/api/offline/remove'):
                 return self._reject_post(403, 'offline_only')
-            if path not in POST_ROUTES:
+            if path not in POST_ROUTES and not (OFFLINE_ONLY and path == '/api/offline/remove'):
                 return self._reject_post(404, 'not_found')
             n = int(self.headers.get('Content-Length') or 0)
             if n < 0:
@@ -1804,6 +1876,8 @@ class H(BaseHTTPRequestHandler):
             body = json.loads(raw or b'{}')
             if not isinstance(body, dict):
                 raise ValueError('request body must be an object')
+            if OFFLINE_ONLY and path == '/api/offline/remove':
+                return self._send(200, offline_remove(body.get('file')))
             if path == '/api/discover':
                 cons = discover()
                 return self._send(200, {'consoles': cons})
@@ -1891,7 +1965,7 @@ class H(BaseHTTPRequestHandler):
                 if any(not slot_by_file(i['slot']) for i in items) or len({i['slot'] for i in items}) != len(items):
                     raise Fail('bad_slot')
                 todo = [(i['slot'], patch_edits(i)) for i in items]
-                return self._send(200, {'job': start_job('patch', lambda: job_patch_many(todo))})
+                return self._send(200, {'job': start_job('patch', lambda: (offline_patch_many if OFFLINE_ONLY else job_patch_many)(todo))})
             if path == '/api/copy-edits':              # one save's edits matched to other saves (issue #27), nothing written
                 source = body.get('from')
                 to = body.get('to')
@@ -1914,7 +1988,12 @@ class H(BaseHTTPRequestHandler):
                         results[t] = {'error': str(e) or 'copy_failed'}
                 return self._send(200, {'results': results})
             if path == '/api/restore':
-                return self._send(200, {'job': start_job('restore', offline_restore if OFFLINE_ONLY else job_restore)})
+                if OFFLINE_ONLY:
+                    slot = body.get('file')
+                    if slot is not None and not slot_by_file(slot):
+                        raise Fail('bad_slot')
+                    return self._send(200, {'job': start_job('restore', lambda: offline_restore(slot))})
+                return self._send(200, {'job': start_job('restore', job_restore)})
             if path == '/api/upload':
                 to = body.get('to') if isinstance(body, dict) else None
                 if to is not None:              # another account on this PS5: the copy itself is the change
