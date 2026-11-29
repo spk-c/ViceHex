@@ -6,6 +6,14 @@
 - Inspect saved component values and optionally reset existing named light-state values to an observed reference of 4.0. In-game repair remains unverified.
 - Add read-only before/after vehicle block comparison and seven regression tests.
 
+## 1.37.1 (preview)
+
+- Ship the audit fixes and recovery safeguards merged after the original 1.37.0 tag.
+- Add native package smoke tests for the isolated offline service, including file inspection and blocked console routes.
+- Include interrupted-import recovery instructions in desktop packages.
+- Include the new offline launchers and verified ASAV extract/repack workflow from main.
+- Include multi-save offline editing, verified archive exports, read-only save comparison and experimental vehicle plate editing.
+- PS5 and real ASAV end-to-end compatibility remain unverified.
 
 ## 1.37.0 (preview)
 

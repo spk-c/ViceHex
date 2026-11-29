@@ -8,6 +8,15 @@ Keep a spare original save. The browser never overwrites it, and offers a separa
 
 Use the save selector to edit files individually, or the existing copy-edits and save-all controls to apply compatible changes across saves. All batch outputs are verified before any of the staged outputs replaces a previous workspace copy. A refusal leaves the entire previous batch state unchanged. In Export, download one file, undo one file, remove one file from the workspace, or download a ZIP containing all current copies or all originals. The ZIP contains generated numbered filenames and a manifest with the original filenames and SHA-256 digests. It is an archival convenience, not a PS5-importable container.
 
+## Read-only comparison and container classification
+
+Open Advanced file tools, select a baseline and second inner save, then compare all sections or ScriptLaw, Inventory or Statistics. Results identify both inputs by SHA-256, count changed/unchanged sections, show a bounded sample of changed fields (up to 100 per section and 500 total), and state whether ScriptLaw is present and byte-identical. Array positions are compared, not matched by identity; reordering can cause apparent changes. The JSON report is local and can contain private save data; do not share it without review. No runtime cheat effect is inferred.
+
+Use **Identify file type** to classify ZIP, JSON, ASAV, JSAV or an opaque candidate without decrypting an outer container. A candidate is a heuristic only, not a verified format identification.
+
+    python engine/offline_save.py compare before.jsav after.jsav
+    python engine/offline_save.py compare before.jsav after.jsav --section 138c815f
+
 ## Start directly
 
 - Windows source: double-click `scripts/run_offline.bat`. Windows desktop package: double-click `Start ViceHex Offline.bat`; installer users can select **ViceHex Offline** in the Start menu.

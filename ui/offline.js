@@ -1,8 +1,13 @@
 'use strict';
 const byId = id => document.getElementById(id);
-let file = null, inspected = null, report = null, busy = false;
+let file = null, inspected = null, report = null, busy = false, comparison = null;
 function controls() {
   byId('inspect').disabled = !file || busy;
+  byId('probe').disabled = !file || busy;
+  byId('compare').disabled = !file || !byId('compare-file').files.length || busy;
+  byId('compare-download').disabled = !comparison || busy;
+  byId('compare-file').disabled = busy;
+  byId('compare-section').disabled = busy;
   byId('backup').disabled = !file || busy;
   byId('export').disabled = !inspected?.editable || busy;
   byId('manifest').disabled = !report || busy;
@@ -11,7 +16,7 @@ function controls() {
 function status(text) { byId('status').textContent = text; }
 function choose(next) {
   if (busy) return;
-  file = null; inspected = null; report = null;
+  file = null; inspected = null; report = null; clearComparison();
   byId('info').textContent = ''; byId('report').textContent = ''; byId('fields').replaceChildren();
   byId('edits').value = '{}'; byId('early').checked = false;
   if (next && next.size > 0 && next.size <= 64 * 1024 * 1024) {
@@ -107,7 +112,9 @@ async function run(action) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || data.error || 'Request failed');
-    if (action === 'inspect') {
+    if (action === 'probe') {
+      byId('info').textContent = JSON.stringify(data,null,2); status('File type identified.');
+    } else if (action === 'inspect') {
       inspected = data; const {money,ammo,...info} = data; byId('info').textContent = JSON.stringify(info,null,2); renderFields(); status('File inspected.');
     } else {
       report = data.report;
@@ -119,7 +126,39 @@ async function run(action) {
   finally { busy = false; controls(); }
 }
 byId('inspect').onclick = () => run('inspect');
+byId('probe').onclick = () => run('probe');
 byId('export').onclick = () => run('edit');
+function clearComparison() {
+  comparison = null;
+  byId('compare-summary').textContent = '';
+  byId('compare-result').textContent = '';
+}
+for (const id of ['compare-file','compare-section']) byId(id).addEventListener('change', () => { clearComparison(); controls(); });
+byId('compare').onclick = async () => {
+  const other = byId('compare-file').files[0];
+  if (!file || !other || busy) return;
+  if (other.size < 1 || other.size > 64 * 1024 * 1024) { status('Choose a second file up to 64 MiB.'); return; }
+  clearComparison(); busy = true; controls(); status('Comparing locally…');
+  try {
+    const prefix = new ArrayBuffer(4); new DataView(prefix).setUint32(0,file.size,true);
+    const response = await fetch('/api/offline/compare',{method:'POST',
+      headers:{'Content-Type':'application/octet-stream','X-ViceHex-Section':byId('compare-section').value},
+      body:new Blob([prefix,file,other])});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || result.error || 'Comparison failed');
+    comparison = result;
+    const law = result.scriptLaw;
+    byId('compare-summary').textContent = result.changedSections.length + ' changed sections; ' +
+      result.unchangedSections + ' unchanged sections in selected scope. ScriptLaw: ' +
+      (law.identical === null ? 'not present in both' : law.identical ? 'byte-identical' : 'different') + '.';
+    byId('compare-result').textContent = JSON.stringify(result,null,2);
+    status('Comparison complete. Originals unchanged.');
+  } catch(e) { status(e.message); }
+  finally { busy = false; controls(); }
+};
+byId('compare-download').onclick = () => {
+  if (comparison) download(new Blob([JSON.stringify(comparison,null,2)],{type:'application/json'}),'ViceHex-comparison.json');
+};
 controls();
 
 async function heartbeat() {

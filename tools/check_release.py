@@ -119,7 +119,7 @@ def request(port, path, method='GET', body=None, headers=None):
         con.close()
 
 
-def smoke(path, version):
+def smoke(path, version, offline=False):
     platform = 'windows' if os.name == 'nt' else ('macos' if sys.platform == 'darwin' else 'linux')
     if f'-{platform}-{native_arch()}-desktop.' not in path.name:
         raise ValueError('Cannot execute a package for another platform or architecture')
@@ -147,7 +147,10 @@ def smoke(path, version):
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
         with (root/'process.log').open('wb') as log:
-            proc = subprocess.Popen([str(exe), '--no-browser', '--port', str(port)],
+            args = [str(exe), '--no-browser', '--port', str(port)]
+            if offline:
+                args.append('--offline')
+            proc = subprocess.Popen(args,
                                     cwd=root, env=env, stdout=log, stderr=log)
             try:
                 for _ in range(100):
@@ -165,6 +168,19 @@ def smoke(path, version):
                 state = json.loads(data)
                 if state.get('version') != version or state.get('hasSession'):
                     raise RuntimeError('Unexpected version or non-isolated session')
+                if offline:
+                    status, raw = request(port, '/api/offline/status')
+                    if status != 200 or json.loads(raw) != {'offlineOnly': True, 'version': version}:
+                        raise RuntimeError('Offline-only mode did not start')
+                    status, raw = request(port, '/api/offline/inspect', 'POST', b'{"fixture":true}',
+                                          {'Content-Type': 'application/octet-stream'})
+                    if status != 200 or json.loads(raw).get('editable') is not False:
+                        raise RuntimeError('Offline file inspection failed')
+                    for route in ('/api/discover', '/api/upload'):
+                        if request(port, route, 'POST', b'{}')[0] != 403:
+                            raise RuntimeError('Offline-only service exposed a console route')
+                    print('Native offline service smoke test passed:', path.name, flush=True)
+                    return
                 for url in ('/', '/app.js', '/vicehex.css', '/art/vicehex-mark.svg'):
                     if request(port, url)[0] != 200:
                         raise RuntimeError(f'UI resource missing: {url}')
@@ -205,3 +221,5 @@ if __name__ == '__main__':
         if len(native) != 1:
             raise SystemExit('Expected one native package')
         smoke(native[0], args.version)
+        if tuple(map(int, args.version.split("."))) >= (1, 37, 1):
+            smoke(native[0], args.version, offline=True)
