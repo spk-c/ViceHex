@@ -8,6 +8,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 from http.server import ThreadingHTTPServer
@@ -133,12 +134,43 @@ class OfflineHttpTests(unittest.TestCase):
         with patch.object(app, "OFFLINE_ONLY", True), patch.object(app, "start_job") as job:
             code, content = self.request("/")
             self.assertEqual(code, 200)
-            self.assertIn(b"Offline save editor", content)
-            self.assertEqual(self.request("/api/state")[0], 403)
-            self.assertEqual(self.request("/api/discover", b"{}")[0], 403)
+            self.assertIn(b"app.js", content)
+            self.assertEqual(self.request("/api/state")[0], 200)
+            self.assertEqual(self.request("/api/discover", b"")[0], 403)
             self.assertEqual(self.request("/api/offline/inspect", fixture())[0], 200)
             self.assertTrue(json.loads(self.request("/api/offline/status")[1])["offlineOnly"])
             job.assert_not_called()
+
+    def test_visual_editor_roundtrip(self):
+        with patch.object(app, "OFFLINE_ONLY", True), patch.dict(app.STATE, {"session": None, "slots": [], "entryId": None}), patch.dict(app.OFFLINE_FILES, {}, clear=True), patch.dict(app.CACHE, {}, clear=True), patch.dict(app.JOB, {"status": "idle"}), patch.object(app.money, "scan", return_value={"items": [], "ledger": None}):
+            code, data = self.request("/api/offline/import", fixture(), {"X-ViceHex-Name": "test.jsav"})
+            self.assertEqual(code, 200, data)
+            st = json.loads(data)
+            slot = st["slots"][0]["file"]
+            self.assertIsNone(st["garlic"])
+            self.assertEqual(st["slots"][0]["format"], "JSAV")
+            self.assertEqual(self.request("/api/slot?file=" + slot)[0], 200)
+            self.assertEqual(self.request("/api/stats?file=" + slot)[0], 200)
+            self.assertEqual(self.request("/api/savedata?file=" + slot)[0], 200)
+            body = json.dumps({"slot": slot, "ammo": [ammo_edit()]}).encode()
+            self.assertEqual(self.request("/api/patch", body)[0], 200)
+            def wait_job():
+                for _ in range(100):
+                    st = json.loads(self.request("/api/state")[1])
+                    if st["job"]["status"] != "running":
+                        self.assertEqual(st["job"]["status"], "done", st["job"])
+                        return st
+                    time.sleep(.02)
+                self.fail("job did not finish")
+            st = wait_job()
+            self.assertTrue(st["slots"][0]["modified"])
+            url = "/api/offline/export?file=" + slot
+            self.assertEqual(self.request(url + "&original=1")[1], fixture())
+            self.assertEqual(offline.inspect(self.request(url)[1])["ammo"][0]["value"], 100)
+            self.assertEqual(self.request("/api/upload", b"")[0], 403)
+            self.assertEqual(self.request("/api/restore", b"{}")[0], 200)
+            self.assertFalse(wait_job()["slots"][0]["modified"])
+            self.assertEqual(self.request(url)[1], fixture())
 
     def test_reject_bad_requests(self):
         self.assertEqual(self.request("/api/offline/inspect", fixture(), {"Origin":"https://evil.example"})[0], 403)

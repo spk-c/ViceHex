@@ -789,6 +789,7 @@ def read_slot(name, top):
 
 # ---------------- detail data for the editor ----------------
 CACHE = {}
+OFFLINE_FILES = {}  # immutable original and verified output, RAM only
 
 
 def slot_by_file(name):
@@ -796,7 +797,62 @@ def slot_by_file(name):
 
 
 def slot_bytes(slot):
+    if OFFLINE_ONLY:
+        with LOCK:
+            return OFFLINE_FILES[slot['file']]['plain']
     return (Path(slot['dir']) / slot['inner']).read_bytes()
+
+
+def offline_import(data, name):
+    plain = offline_save.decode(data)
+    # Use the same readers as a console download; no fake account or metadata.
+    info = money.scan(plain)
+    ammo = savedit.ammo(savedit.section(plain, money.SEC_INV))
+    key = secrets.token_hex(16)
+    name = re.sub(r'[\\/\x00-\x1f\x7f]', '_', name)[:160] or 'story-save'
+    slot = {'file': key, 'inner': '', 'subtitle': name, 'revision': key, 'dir': '',
+            'account': None, 'items': info['items'], 'ledger': info['ledger'], 'ammo': ammo,
+            'modified': False, 'changes': [], 'applied': None,
+            'format': offline_save.kind(data), 'originalSha256': offline_save.sha(data)}
+    with LOCK:
+        if JOB['status'] == 'running':
+            raise Fail('busy')
+        OFFLINE_FILES.clear()
+        OFFLINE_FILES[key] = {'original': data, 'plain': plain, 'output': data}
+        CACHE.clear()
+        STATE.update(session=key, entryId=key, slots=[slot], fileCount=1, readyToUpload=False)
+        JOB.update(kind=None, status='idle', stage=None, error=None)
+    return public_state()
+
+
+def offline_patch(slot_file, edits):
+    slot = slot_by_file(slot_file)
+    if not slot:
+        raise Fail('bad_slot')
+    stage('patching')
+    entry = OFFLINE_FILES[slot_file]
+    try:
+        out, report = offline_save.edit(entry['original'], edits)
+    except (ValueError, money.SaveError) as e:
+        raise Fail('save_' + str(e))
+    with LOCK:
+        entry.update(output=out, report=report)
+        slot.update(modified=report['changed'], applied=edits if report['changed'] else None,
+                    changes=summarize(report['edits']), outputSha256=report['outputSha256'])
+        STATE['readyToUpload'] = report['changed']
+    stage('ready_to_upload')
+
+
+def offline_restore():
+    with LOCK:
+        for slot in STATE['slots']:
+            entry = OFFLINE_FILES[slot['file']]
+            entry['output'] = entry['original']
+            entry.pop('report', None)
+            slot.update(modified=False, applied=None, changes=[])
+            slot.pop('outputSha256', None)
+        STATE['readyToUpload'] = False
+    stage('ready_to_upload')
 
 
 def cached(key, fn):
@@ -1420,7 +1476,10 @@ def public_state():
         s['titles'] = GTA_TITLES
         s['canQuit'] = DESKTOP
         s['version'] = VERSION
-        s['garlic'] = garlic_state()
+        s['garlic'] = None if OFFLINE_ONLY else garlic_state()
+        s['offlineOnly'] = OFFLINE_ONLY
+        if OFFLINE_ONLY:
+            s['canQuit'] = False
         return s
 
 
@@ -1510,9 +1569,17 @@ class H(BaseHTTPRequestHandler):
             LAST_SEEN['t'] = time.time()
             return self._send(200, {'offlineOnly': OFFLINE_ONLY, 'version': VERSION})
         if OFFLINE_ONLY:
-            if path == '/':
-                path = '/offline.html'
-            if path not in ('/offline.html', '/offline.css', '/offline.js', '/art/vicehex-mark.svg'):
+            if path == '/api/offline/export':
+                q = parse_qs(url.query)
+                with LOCK:
+                    entry = OFFLINE_FILES.get((q.get('file') or [''])[0])
+                    if not entry:
+                        return self._send(404, {'error': 'no_slot'})
+                    source = (q.get('original') or [''])[0] == '1'
+                    data = entry['original' if source else 'output']
+                return self._send(200, raw=data, ctype='application/octet-stream')
+            if path not in UI_ASSETS and path not in (
+                '/api/state', '/api/savedata', '/api/world', '/api/completion', '/api/slot', '/api/stats'):
                 return self._send(403, {'error': 'offline_only'})
         if path in ('/offline.html', '/offline.js', '/offline.css') and not ipaddress.ip_address(self.client_address[0]).is_loopback:
             return self._send(403, {'error': 'forbidden'})
@@ -1634,13 +1701,28 @@ class H(BaseHTTPRequestHandler):
             path = self.path.split('?')[0]
             if path in ('/api/offline/inspect', '/api/offline/edit'):
                 return self._offline_post(path)
-            if OFFLINE_ONLY:
+            if OFFLINE_ONLY and path == '/api/offline/import':
+                if self.headers.get('Content-Type') != 'application/octet-stream':
+                    return self._send(415, {'error': 'expected_binary'})
+                n = int(self.headers.get('Content-Length') or 0)
+                if not 0 < n <= offline_save.MAX_SIZE:
+                    return self._send(413, {'error': 'invalid_size'})
+                data = self.rfile.read(n)
+                if len(data) != n:
+                    raise ValueError('incomplete file')
+                from urllib.parse import unquote
+                name = unquote(self.headers.get('X-ViceHex-Name') or 'story-save')
+                try:
+                    return self._send(200, offline_import(data, name))
+                except (ValueError, money.SaveError, OSError, KeyError, TypeError, IndexError, struct.error) as e:
+                    return self._send(400, {'error': 'offline_invalid', 'detail': str(e)})
+            if OFFLINE_ONLY and path not in ('/api/patch', '/api/restore', '/api/preview', '/api/stunt-edits'):
                 return self._send(403, {'error': 'offline_only'})
             if path not in POST_ROUTES:
                 return self._send(404, {'error': 'not_found'})
             n = int(self.headers.get('Content-Length') or 0)
-            if n < 0:
-                raise ValueError('negative Content-Length')
+            if n < 0 or (OFFLINE_ONLY and n > 1024 * 1024):
+                raise ValueError('invalid Content-Length')
             body = json.loads(self.rfile.read(n) or b'{}') if n else {}
             if not isinstance(body, dict):
                 raise ValueError('request body must be an object')
@@ -1684,9 +1766,9 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/signout':                 # forget the GarlicSaves sign-in on this computer
                 sign_out()
                 return self._send(200, garlic_state())
-            if not STATE['console']:
+            if not STATE['console'] and not OFFLINE_ONLY:
                 raise Fail('no_console')
-            if path in NEEDS_SIGNIN and not G.key:
+            if path in NEEDS_SIGNIN and not OFFLINE_ONLY and not G.key:
                 raise Fail('not_signed_in')
             if path == '/api/pair':
                 return self._send(200, {'job': start_job('pair', job_pair)})
@@ -1717,7 +1799,7 @@ class H(BaseHTTPRequestHandler):
                 if not slot_by_file(slot):
                     raise Fail('bad_slot')
                 edits = patch_edits(body)
-                return self._send(200, {'job': start_job('patch', lambda: job_patch(slot, edits))})
+                return self._send(200, {'job': start_job('patch', lambda: (offline_patch if OFFLINE_ONLY else job_patch)(slot, edits))})
             if path == '/api/patch-many':              # several saves in one job (issue #27): {"items": [{"slot": ..., edits}, ...]}
                 items = body.get('items') if isinstance(body, dict) else None
                 if not isinstance(items, list) or not items or len(items) > 32 or not all(isinstance(i, dict) and isinstance(i.get('slot'), str) and i['slot'] for i in items):
@@ -1748,7 +1830,7 @@ class H(BaseHTTPRequestHandler):
                         results[t] = {'error': str(e) or 'copy_failed'}
                 return self._send(200, {'results': results})
             if path == '/api/restore':
-                return self._send(200, {'job': start_job('restore', job_restore)})
+                return self._send(200, {'job': start_job('restore', offline_restore if OFFLINE_ONLY else job_restore)})
             if path == '/api/upload':
                 to = body.get('to') if isinstance(body, dict) else None
                 if to is not None:              # another account on this PS5: the copy itself is the change

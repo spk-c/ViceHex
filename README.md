@@ -111,7 +111,7 @@ The launch scripts create an isolated Python environment and install dependencie
 
 ## Offline file workspace (experimental)
 
-Open **Local files** in the web panel, or start with `--offline` (loopback only, port 7284), to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism.
+Open **Advanced file tools** in the web panel, or start with `--offline` (loopback only, port 7284) for the full visual editor, to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism.
 
 ## Offline JSAV analysis
 
