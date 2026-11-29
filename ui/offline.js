@@ -26,9 +26,17 @@ for (const event of ['dragenter','dragover']) drop.addEventListener(event, e => 
 for (const event of ['dragleave','drop']) drop.addEventListener(event, e => { e.preventDefault(); drop.classList.remove('active'); });
 drop.addEventListener('drop', e => choose(e.dataTransfer.files[0]));
 function download(blob, name) {
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  if (!url.startsWith('blob:')) { URL.revokeObjectURL(url); throw new Error('Invalid download URL'); }
-  a.href = url; a.download = String(name).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 180);
+  // Never navigate to an imported file's MIME type or arbitrary URL. Only a
+  // browser-generated, same-origin UUID is accepted as the download target.
+  const url = URL.createObjectURL(new Blob([blob], {type:'application/octet-stream'}));
+  const prefix = 'blob:' + location.origin + '/';
+  const id = url.slice(prefix.length);
+  if (!url.startsWith(prefix) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    URL.revokeObjectURL(url); throw new Error('Invalid download URL');
+  }
+  const a = document.createElement('a');
+  a.download = String(name).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 180);
+  a.href = 'blob:' + location.origin + '/' + encodeURIComponent(id);
   a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 byId('backup').onclick = () => { if (file) download(file, file.name + '.backup'); };
