@@ -1,11 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.38.0 (preview)
 
 - Add an experimental observed RGB-triplet selector (not verified paint), read-only vehicle component hashes and registered inventory SaveKey associations.
 - Extend the local vehicle comparison tool with model, component and RGB-candidate differences.
 - Record the maintainer's successful follow-up console report without claiming separately confirmed repair or fuel behavior.
 
+- Accept full VIctory title-directory backups, normalize saves/storage paths, and omit diagnostic data. A real community backup with three story slots passed decode/edit/export checks and the maintainer reported a successful practical test.
+
+- Add a dedicated PS5 → VIctory converter in the offline UI and CLI: source file, destination profile/slot, verified complete ZIP and automatic backup. Cross-platform loading remains experimental.
+- Support ASAV v2 offline with the separately supplied pinned codec; real Xbox and PS5 inner-save decoding and round trips verified.
+- Detect local VIctory profiles, read canonical full-profile ZIPs, preserve unrelated slots/storage and export a replacement ZIP with an exclusive verified backup.
+- Extract PS5 SLAYER1 story data and convert inner ASAV files with a destination template, matching section IDs and byte-level re-decode validation.
+- No live profile writes, PS5 system-container reconstruction or in-game cross-platform loading claims.
 - Add separately selectable experimental condition reset and normalized-state fuel candidate on recognized extended vehicle records; neither is confirmed as a repair/refuel operation.
 - Preserve CRC checks and unrelated blocks; add three regression tests and eight responsive browser checks.
 

@@ -179,6 +179,17 @@ def smoke(path, version, offline=False):
                     for route in ('/api/discover', '/api/upload'):
                         if request(port, route, 'POST', b'{}')[0] != 403:
                             raise RuntimeError('Offline-only service exposed a console route')
+                    if tuple(map(int, version.split('.'))) >= (1, 38, 0):
+                        import io
+                        wrapped = io.BytesIO()
+                        with zipfile.ZipFile(wrapped, 'w') as archive:
+                            archive.writestr('7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a/', b'')
+                            archive.writestr('7952987A/temp/diagnostic.log', b'synthetic')
+                        status, raw = request(port, '/api/offline/victory/slots', 'POST',
+                                              wrapped.getvalue(), {'Content-Type': 'application/octet-stream'})
+                        if status != 200 or json.loads(raw) != {'slots': []}:
+                            raise RuntimeError('Wrapped VIctory archive recognition failed')
+                        print('Native wrapped VIctory ZIP smoke test passed:', path.name, flush=True)
                     print('Native offline service smoke test passed:', path.name, flush=True)
                     return
                 for url in ('/', '/app.js', '/vicehex.css', '/art/vicehex-mark.svg'):

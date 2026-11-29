@@ -1,17 +1,21 @@
 'use strict';
 const byId = id => document.getElementById(id);
 let file = null, inspected = null, report = null, busy = false, comparison = null;
+let victoryBase = null, victoryBusy = false, ps5Base = null;
+const victoryIds = ['victory-local','victory-zip','victory-slot','victory-load','victory-visual','victory-backup','victory-export','victory-compare','victory-convert','victory-extract','victory-template','victory-chives','victory-replacement'];
 function controls() {
-  byId('inspect').disabled = !file || busy;
-  byId('probe').disabled = !file || busy;
-  byId('compare').disabled = !file || !byId('compare-file').files.length || busy;
-  byId('compare-download').disabled = !comparison || busy;
-  byId('compare-file').disabled = busy;
-  byId('compare-section').disabled = busy;
-  byId('backup').disabled = !file || busy;
-  byId('export').disabled = !inspected?.editable || busy;
-  byId('manifest').disabled = !report || busy;
-  byId('file').disabled = busy;
+  const blocked = busy || victoryBusy;
+  byId('inspect').disabled = !file || blocked;
+  byId('probe').disabled = !file || blocked;
+  byId('compare').disabled = !file || !byId('compare-file').files.length || blocked;
+  byId('compare-download').disabled = !comparison || blocked;
+  byId('compare-file').disabled = blocked;
+  byId('compare-section').disabled = blocked;
+  byId('backup').disabled = !file || blocked;
+  byId('export').disabled = !inspected?.editable || blocked;
+  byId('manifest').disabled = !report || blocked;
+  byId('file').disabled = blocked;
+  victoryControls();
 }
 function status(text) { byId('status').textContent = text; }
 function choose(next) {
@@ -95,7 +99,7 @@ function renderFields() {
 }
 
 async function run(action) {
-  if (!file || busy) return;
+  if (!file || busy || victoryBusy) return;
   busy = true; controls(); status('Validating locally…');
   try {
     let edits = {};
@@ -136,7 +140,7 @@ function clearComparison() {
 for (const id of ['compare-file','compare-section']) byId(id).addEventListener('change', () => { clearComparison(); controls(); });
 byId('compare').onclick = async () => {
   const other = byId('compare-file').files[0];
-  if (!file || !other || busy) return;
+  if (!file || !other || busy || victoryBusy) return;
   if (other.size < 1 || other.size > 64 * 1024 * 1024) { status('Choose a second file up to 64 MiB.'); return; }
   clearComparison(); busy = true; controls(); status('Comparing locally…');
   try {
@@ -170,3 +174,114 @@ async function heartbeat() {
   } catch (_) { /* A stopped local server will be reported on the next action. */ }
 }
 heartbeat(); setInterval(heartbeat, 30000);
+
+function victoryControls() {
+  ps5Controls();
+  for (const id of victoryIds) byId(id).disabled = victoryBusy || busy;
+  if (victoryBusy || busy) return;
+  byId('victory-backup').disabled = !victoryBase;
+  byId('victory-load').disabled = !victoryBase || !byId('victory-slot').value;
+  byId('victory-visual').disabled = !file;
+  byId('victory-export').disabled = !victoryBase || !byId('victory-replacement').files[0];
+  for (const id of ['victory-compare','victory-convert']) byId(id).disabled = !file || !byId('victory-template').files[0];
+  byId('victory-extract').disabled = !byId('victory-chives').files[0];
+}
+function pair(a,b) {
+  const prefix = new ArrayBuffer(4); new DataView(prefix).setUint32(0,a.size,true);
+  return new Blob([prefix,a,b]);
+}
+async function victoryRequest(op, body, headers={}) {
+  const r = await fetch('/api/offline/victory/'+op,body ? {method:'POST',headers:{'Content-Type':'application/octet-stream',...headers},body} : {cache:'no-store'});
+  if (!r.ok) {
+    let detail; try { const j=await r.json(); detail=j.detail||j.error; } catch (_) {}
+    throw new Error(detail || 'Request failed');
+  }
+  return r;
+}
+async function victoryAction(fn) {
+  if (victoryBusy || busy) return;
+  victoryBusy=true; controls(); status('Checking local data...');
+  try { await fn(); } catch(e) { status(e.message); }
+  finally { victoryBusy=false; controls(); }
+}
+async function selectArchive(blob) {
+  victoryBase=null; byId('victory-slot').replaceChildren();
+  const r=await victoryRequest('slots',blob), info=await r.json();
+  if (!info.slots.length) throw new Error('No valid story slots found');
+  for (const s of info.slots) {
+    const option=document.createElement('option'); option.value=s.slot;
+    option.textContent=s.slot+' - '+s.header.title+' (v'+s.version+')'; byId('victory-slot').append(option);
+  }
+  victoryBase=blob; status('Profile loaded. Choose a story slot.');
+}
+byId('victory-local').onclick=()=>victoryAction(async()=>selectArchive(await (await victoryRequest('snapshot')).blob()));
+byId('victory-zip').onchange=()=>victoryAction(async()=>{const f=byId('victory-zip').files[0]; if(f) await selectArchive(f);});
+byId('victory-load').onclick=()=>victoryAction(async()=>{
+  const slot=byId('victory-slot').value;
+  const r=await victoryRequest('extract',victoryBase,{'X-ViceHex-Slot':slot});
+  choose(new File([await r.blob()],slot+'.asav')); status('Slot selected. Inspect or open the full visual editor.');
+});
+byId('victory-visual').onclick=()=>victoryAction(async()=>{
+  const r=await fetch('/api/offline/import',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-ViceHex-Name':encodeURIComponent(file.name)},body:file});
+  if(!r.ok){const j=await r.json();throw new Error(j.detail||j.error);}
+  location.href='/';
+});
+byId('victory-backup').onclick=()=>{if(victoryBase) download(victoryBase,'victory-original.zip');};
+byId('victory-export').onclick=()=>victoryAction(async()=>{
+  const replacement=byId('victory-replacement').files[0];
+  const r=await victoryRequest('replace',pair(victoryBase,replacement));
+  download(await r.blob(),'ViceHex-VIctory-import.zip');
+  status('Verified full profile exported; original ZIP automatically backed up on this computer.');
+});
+byId('victory-compare').onclick=()=>victoryAction(async()=>{
+  const r=await victoryRequest('compare',pair(file,byId('victory-template').files[0]));
+  byId('victory-info').textContent=JSON.stringify(await r.json(),null,2); status('Comparison complete.');
+});
+byId('victory-convert').onclick=()=>victoryAction(async()=>{
+  const r=await victoryRequest('convert',pair(file,byId('victory-template').files[0]));
+  download(await r.blob(),'ViceHex-converted.asav'); status('Verified inner ASAV exported; in-game compatibility is untested.');
+});
+byId('victory-extract').onclick=()=>victoryAction(async()=>{
+  const r=await victoryRequest('chives',byId('victory-chives').files[0]);
+  const b=await r.blob(); download(b,'PS5-original.asav'); choose(new File([b],'PS5-original.asav')); status('PS5 inner ASAV extracted.');
+});
+for(const id of ['victory-slot','victory-template','victory-chives','victory-replacement','file']) byId(id).addEventListener('change',victoryControls);
+drop.addEventListener('drop',victoryControls);
+fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('victory-tools').hidden=false;victoryControls();}}).catch(()=>{});
+
+function ps5Controls() {
+  const blocked = busy || victoryBusy;
+  for (const id of ['ps5-source','ps5-local','ps5-profile','ps5-target']) byId(id).disabled = blocked;
+  byId('ps5-convert').disabled = blocked || !ps5Base || !byId('ps5-source').files[0] || !byId('ps5-target').value;
+}
+function ps5Status(message) { byId('ps5-status').textContent = message; }
+async function ps5Action(fn) {
+  if (busy || victoryBusy) return;
+  victoryBusy=true; controls(); ps5Status('Checking local files...');
+  try { await fn(); } catch(e) { ps5Status(e.message); }
+  finally { victoryBusy=false; controls(); }
+}
+async function ps5SelectProfile(blob) {
+  ps5Base=null;
+  const select=byId('ps5-target'); select.replaceChildren(new Option('Select a slot',''));
+  const info=await (await victoryRequest('slots',blob)).json();
+  if (!info.slots.length) throw new Error('No valid VIctory story slots found');
+  for (const s of info.slots) select.append(new Option(s.slot+' - '+s.header.title,s.slot));
+  ps5Base=blob; ps5Status('Profile ready. Choose the destination slot.');
+}
+byId('ps5-local').onclick=()=>ps5Action(async()=>{
+  ps5Base=null; byId('ps5-target').replaceChildren(new Option('Select a slot',''));
+  await ps5SelectProfile(await (await victoryRequest('snapshot')).blob());
+});
+byId('ps5-profile').onchange=()=>ps5Action(async()=>{
+  ps5Base=null; byId('ps5-target').replaceChildren(new Option('Select a slot',''));
+  const f=byId('ps5-profile').files[0]; if(f) await ps5SelectProfile(f);
+});
+byId('ps5-convert').onclick=()=>ps5Action(async()=>{
+  const slot=byId('ps5-target').value, source=byId('ps5-source').files[0];
+  const r=await victoryRequest('ps5-to-victory',pair(ps5Base,source),{'X-ViceHex-Slot':slot});
+  download(await r.blob(),'ViceHex-PS5-to-VIctory-'+slot+'.zip');
+  ps5Status('Verified ZIP downloaded and original profile backed up. Place the ZIP in the game Saves folder, then F1 > IMPORT SAVE and restart. In-game compatibility is unverified.');
+});
+for(const id of ['ps5-source','ps5-target']) byId(id).addEventListener('change',ps5Controls);
+fetch('/api/offline/status',{cache:'no-store'}).then(r=>r.json()).then(s=>{if(s.offlineOnly){byId('ps5-to-victory').hidden=false;ps5Controls();}}).catch(()=>{});
