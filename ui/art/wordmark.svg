@@ -1,3 +1,4 @@
+<!-- Modified by ViceHex, 2026-11-29. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="510" height="106" viewBox="0 0 510 106" role="img" aria-label="ViceHex"><title>ViceHex</title><g transform="translate(5 5)">
   <defs><linearGradient id="sunset" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffce91"/><stop offset=".48" stop-color="#ff779b"/><stop offset="1" stop-color="#ed57ce"/></linearGradient></defs>
   <path d="M25 5h46l20 20v46L71 91H25L5 71V25Z" fill="#121322" stroke="#52e6dc" stroke-width="2"/>

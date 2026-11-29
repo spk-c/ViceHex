@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Names for the save's sections and JSON keys, where known (exact-case joaat of the name; confirmed or likely only)."""
 
 SECTION_NAMES = {

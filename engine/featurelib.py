@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Shared helpers for the ViceHex story-save feature modules (compendium, discovery, challenges, hoops, gyms).
 
 Nothing here re-serialises JSON. Every change is a splice into the section's original text, so all other bytes stay

@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Browse every section of the save and change single numbers or true/false values in place.
 
 This is the expert view behind the curated tabs. Values are replaced byte for byte (see jsonedit), the old value must

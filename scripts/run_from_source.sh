@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by ViceHex, 2026-11-29.
 # Runs ViceHex from source on macOS or Linux: creates a virtual environment on first run.
 set -euo pipefail
 cd "$(dirname "$0")/.."

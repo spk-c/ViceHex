@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Find and replace single values in the save's JSON text without re-serialising it.
 
 The game is particular about its JSON formatting (floats as %.6f, key order, spacing), so edits replace the exact bytes

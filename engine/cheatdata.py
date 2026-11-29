@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 #
 # The cheat mapping below (each cheat's name, its id in the save's unlock lists, its challenge tracker and its button
 # sequence) is from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (formerly GTA-VI-Early-Cheats),

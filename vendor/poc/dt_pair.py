@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Modified by ViceHex, 2026-11-29.
 """Pair once with a PS5 Data Transfer request, without starting a transfer.
 
 The console sends its own 0x91 request when the user selects this advertised

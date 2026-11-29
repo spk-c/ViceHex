@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by ViceHex, 2026-11-29.
 # Builds build_out/dist/ViceHex.app and build_out/dist/ViceHex-macos.zip for the CPU of the Mac that runs it.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Compendium: mark animals, weapons and vehicles as discovered (ViceHex feature module).
 
 SECTION dbf71c51 = DiscoverableMemoryData[7], one entry per DiscoverableType 0..6:

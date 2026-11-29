@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.36.4
+
+- Restore the original Save Garage copyright notices, NOTICE terms and attribution in the documentation and app footer. Mark ViceHex modifications with their date. No functional or branding changes.
+
 ## 1.36.3
 
 - Add a per-user Windows setup executable and SHA-256 checksum while retaining the portable ZIP.

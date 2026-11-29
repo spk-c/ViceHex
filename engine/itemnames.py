@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Known names for GTA VI inventory item and slot IDs (joaat hashes of lower-case names), recovered the same way as
 the stat names; only names graded confirmed or likely are listed. Weapons are weaponspec_<group>_<name>_<variant>."""
 

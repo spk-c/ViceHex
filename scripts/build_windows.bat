@@ -1,4 +1,5 @@
 @echo off
+rem Modified by ViceHex, 2026-11-29.
 rem Builds build_out\dist\ViceHex\ViceHex.exe. Needs: pip install -r requirements.txt pyinstaller
 cd /d "%~dp0.."
 set ROOT=%CD%

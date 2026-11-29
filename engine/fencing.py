@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Fenced-goods lines of the 100% checklist: NARCOTICS FENCED $x / $100,000, JEWELRY FENCED $x / $100,000,
 MARKED BILLS FENCED $x / $250,000 and VEHICLES FENCED $x / $200,000 (ViceHex feature module).
 

@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """BASE MODEL VEHICLES x / 200 on the 100% checklist: add vehicle models to the compendium (ViceHex feature module).
 
 WHAT THE LINE READS

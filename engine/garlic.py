@@ -1,4 +1,6 @@
-# ViceHex - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and ViceHex - GNU GPL v3. See LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and NotHGM - GNU GPL v3; NotHGM's parts also carry
+# the additional terms in NOTICE. See LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """GarlicSaves client: decrypt, encrypt and transfer-key derivation, and the sign-in that gets this installation its
 worker key. Uses curl because Cloudflare blocks Python's own HTTP fingerprint."""
 import json, subprocess, time, urllib.request, urllib.parse, shutil, os, re, socket, threading, unicodedata, zipfile

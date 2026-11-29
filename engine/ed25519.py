@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Ed25519 signatures (RFC 8032), in pure Python so the update check works in every build: the Windows embeddable
 Python and the macOS system Python have no third-party packages to lean on.
 

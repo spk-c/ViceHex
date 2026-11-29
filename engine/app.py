@@ -1,4 +1,6 @@
-# ViceHex - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and ViceHex - GNU GPL v3. See LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 CoreyLyu76 (gta6-save-editor) and NotHGM - GNU GPL v3; NotHGM's parts also carry
+# the additional terms in NOTICE. See LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """ViceHex local service. The web UI only talks to the /api endpoints here; see docs/API.md."""
 import json, os, sys, subprocess, threading, time, shutil, struct, zipfile, sqlite3, re, traceback, ipaddress, math, secrets, hashlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -27,7 +29,7 @@ if DESKTOP and not DATA.exists() and (APP_SUPPORT / 'SaveGarage').is_dir():
     DATA = APP_SUPPORT / 'SaveGarage'
 # GarlicTransfer (Electron) user-data folder, used to reuse a pairing it already made.
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '1.36.3'
+VERSION = '1.36.4'
 PORT = int(os.environ.get('VICEHEX_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless VICEHEX_HOST says otherwise. VICEHEX_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept

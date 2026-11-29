@@ -165,6 +165,10 @@ Please use synthetic test fixtures and never upload personal saves or credential
 
 ## License and credits
 
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
+
+Save Garage © 2026 NotHGM. ViceHex is a modified version of Save Garage, not the official Save Garage, and is not made, checked or supported by NotHGM. Modified by ViceHex on 2026-11-29. See [modification notices](docs/MODIFICATIONS.md).
+
 ViceHex is distributed under [GNU GPL v3](LICENSE). See [NOTICE](NOTICE), [third-party credits](CREDITS.md) and [image sources](ui/art/CREDITS.md).
 
 Grand Theft Auto VI, GTA VI and related game assets belong to Rockstar Games / Take-Two Interactive. ViceHex is an unofficial fan-made tool and is not affiliated with, approved by or endorsed by them.

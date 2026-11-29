@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by ViceHex, 2026-11-29.
 # Builds the release files on a Linux machine (no CI needed):
 #   ViceHex-<version>-windows-x64.zip   portable: official embeddable Python + dependencies, double-click to start
 #   ViceHex-<version>-macos.zip         double-click launcher; sets up its own Python environment on first run

@@ -1,4 +1,5 @@
 @echo off
+rem Modified by ViceHex, 2026-11-29.
 rem Runs ViceHex from source on Windows: creates a virtual environment on first run.
 cd /d "%~dp0.."
 if not exist .venv\Scripts\python.exe (

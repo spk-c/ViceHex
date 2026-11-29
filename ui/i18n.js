@@ -1,4 +1,5 @@
-// ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+// Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+// Modified by ViceHex, 2026-11-29.
 'use strict';
 // ViceHex translations. The page is written in English; this swaps the text people read for the chosen language,
 // as it appears (the page re-renders often), sentence by sentence where a whole text has no translation. Game names

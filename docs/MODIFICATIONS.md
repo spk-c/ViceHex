@@ -1,0 +1,102 @@
+# Modification notices
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
+ViceHex is a modified version, not the official Save Garage. Modified by ViceHex on 2026-11-29.
+Comparison baseline: Save Garage v1.36.0 (e7ba29c6eb695afe0d5f164933acb8ac50959286).
+
+Inherited files modified by ViceHex (including documentation, artwork and machine-readable data):
+
+- `.gitignore`
+- `CREDITS.md`
+- `NOTICE`
+- `README.md`
+- `assets/banner.html`
+- `assets/banner.png`
+- `assets/icon-128.png`
+- `assets/icon-16.png`
+- `assets/icon-256.png`
+- `assets/icon-32.png`
+- `assets/icon-48.png`
+- `assets/icon-512.png`
+- `assets/icon-64.png`
+- `assets/icon.icns`
+- `assets/icon.ico`
+- `assets/icon.svg`
+- `docs/API.md`
+- `docs/transfer-network.md`
+- `engine/activities.py`
+- `engine/activities2.py`
+- `engine/app.py`
+- `engine/challenges.py`
+- `engine/cheatdata.py`
+- `engine/checklist.py`
+- `engine/collectibles2.py`
+- `engine/compendium.py`
+- `engine/completiondata.py`
+- `engine/copyedits.py`
+- `engine/discovery.py`
+- `engine/ed25519.py`
+- `engine/featurelib.py`
+- `engine/fencing.py`
+- `engine/fog.py`
+- `engine/fogdata.py`
+- `engine/gamelabels.py`
+- `engine/gangs.py`
+- `engine/garlic.py`
+- `engine/growth.py`
+- `engine/gundata.py`
+- `engine/guns.py`
+- `engine/gyms.py`
+- `engine/hashnames.py`
+- `engine/hoops.py`
+- `engine/itemnames.py`
+- `engine/jsonedit.py`
+- `engine/levels.py`
+- `engine/main.py`
+- `engine/money.py`
+- `engine/player.py`
+- `engine/robberies.py`
+- `engine/savebrowse.py`
+- `engine/savedit.py`
+- `engine/savekeys.py`
+- `engine/statnames.py`
+- `engine/tasks.py`
+- `engine/vehicles_compendium.py`
+- `engine/world.py`
+- `requirements.txt`
+- `scripts/build_linux.sh`
+- `scripts/build_macos.sh`
+- `scripts/build_windows.bat`
+- `scripts/package_release.sh`
+- `scripts/run_from_source.bat`
+- `scripts/run_from_source.sh`
+- `scripts/sign_release.py`
+- `ui/app.js`
+- `ui/art/CREDITS.md`
+- `ui/art/icon.svg`
+- `ui/art/pictures.js`
+- `ui/art/wordmark.svg`
+- `ui/fonts/Archivo-OFL.txt`
+- `ui/fonts/Onest-OFL.txt`
+- `ui/i18n.js`
+- `ui/i18n/ar.json`
+- `ui/i18n/de.json`
+- `ui/i18n/es.json`
+- `ui/i18n/fr.json`
+- `ui/i18n/it.json`
+- `ui/i18n/ja.json`
+- `ui/i18n/ko.json`
+- `ui/i18n/nl.json`
+- `ui/i18n/pl.json`
+- `ui/i18n/pt-BR.json`
+- `ui/i18n/ru.json`
+- `ui/i18n/zh-CN.json`
+- `ui/icons-LICENSE.txt`
+- `ui/index.html`
+- `ui/styles.css`
+- `ui/tokens.css`
+- `vendor/README.md`
+- `vendor/poc/dt_pair.py`
+- `vendor/poc/dt_source.py`
+
+See the Git history and [CHANGELOG](../CHANGELOG.md) for details.

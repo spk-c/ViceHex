@@ -1,4 +1,5 @@
-// ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+// Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+// Modified by ViceHex, 2026-11-29.
 // The weapon and vehicle pictures in art/weapons and art/vehicles, and their credits, made from the art manifests.
 // The pictures are not covered by the GPL: they show GTA VI, (c) Rockstar Games. See art/CREDITS.md.
 'use strict';

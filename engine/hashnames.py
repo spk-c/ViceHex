@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """What a number in the save stands for, when it is the ID of something the app already has a name for.
 
 Many values in the save are joaat hashes used as IDs: inventory items and slots, stat names, locations, vehicles,

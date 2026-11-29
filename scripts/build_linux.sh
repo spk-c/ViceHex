@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by ViceHex, 2026-11-29.
 # Builds build_out/dist/ViceHex (a folder with the ViceHex executable) and ViceHex-linux.tar.gz.
 set -euo pipefail
 cd "$(dirname "$0")/.."

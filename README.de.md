@@ -54,4 +54,8 @@ Falls ViceHex hilfreich ist, unterstütze das Projekt mit einem GitHub-Stern ode
 
 ## Lizenz
 
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
+
+Save Garage © 2026 NotHGM. ViceHex ist eine modifizierte, nicht offizielle Version von Save Garage und wird nicht von NotHGM entwickelt, geprüft oder unterstützt. Änderungen durch ViceHex am 29.11.2026. [Änderungshinweise](docs/MODIFICATIONS.md).
+
 [GNU GPL v3](LICENSE). Hinweise zu Drittanbieter-Code und Bildmaterial: [NOTICE](NOTICE), [Credits](CREDITS.md). ViceHex ist ein inoffizielles Fanprojekt und steht nicht in Verbindung mit Rockstar Games oder Take-Two Interactive.

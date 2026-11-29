@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """What the game itself calls stats, read from its stats screens and matched to save rows by value.
 
 GAME_LABELS maps (base hash, qualifier hash, owner hash) to the on-screen label. QUALIFIER_LABELS maps qualifier

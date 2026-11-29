@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Copy the edits made on one save to other saves (GitHub issue #27).
 
 An edit names a place in its own save: a money row, an ammo row, a stat's row and table indices. The same thing sits

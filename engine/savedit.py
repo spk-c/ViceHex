@@ -1,4 +1,5 @@
-# ViceHex - Copyright (C) 2026 ViceHex - GNU GPL v3; see LICENSE and NOTICE.
+# Save Garage - Copyright (C) 2026 NotHGM - GNU GPL v3 with the additional terms in NOTICE; see LICENSE.
+# Modified by ViceHex, 2026-11-29.
 """Editing for decrypted GTA VI story saves beyond money: ammo and stats.
 
 Works the same way as money.py: values are replaced in place inside a section's JSON text, so everything else

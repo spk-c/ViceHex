@@ -1,14 +1,76 @@
-# Third-party credits
+# Credits
 
-ViceHex is licensed under GPL-3.0-only.
+Save Garage is licensed under the GNU General Public License v3.0 (see [LICENSE](LICENSE)).
 
-- [gta6-save-editor](https://github.com/CoreyLyu76/gta6-save-editor) by CoreyLyu76 — GPL-3.0, inherited save-editing code.
-- [GarlicTransfer](https://github.com/earthonion/GarlicTransfer) by earthonion — GPL-3.0, PS5 transfer code; see [vendor/README.md](vendor/README.md).
-- [GTA-VI-61-CheatCodes-Unlocker](https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker) by EizoVoid — GPL-3.0, story cheat mappings.
-- HelloMoon-1, ImNotTom and ShujiJaeger — inherited transfer and save-format research contributions.
-- [GarlicSaves](https://garlicsaves.com/) — external save cryptography and transfer-key service.
-- [psutil](https://github.com/giampaolo/psutil) — BSD-3-Clause; cryptography — see its package licences.
-- Archivo and Onest — SIL Open Font License 1.1; Lucide — ISC.
-- GTA VI artwork and game imagery — Rockstar Games / Take-Two Interactive. Sources: [ui/art/CREDITS.md](ui/art/CREDITS.md).
+## Based on
 
-ViceHex is not affiliated with or endorsed by Rockstar Games or Take-Two Interactive.
+- **gta6-save-editor** by CoreyLyu76, GPL-3.0 (https://github.com/CoreyLyu76/gta6-save-editor).
+  Save Garage started from its version 0.2.0: the local service, the money editor (`engine/money.py`) and the
+  GarlicSaves client (`engine/garlic.py`).
+- **GarlicTransfer** by earthonion, GPL-3.0 (https://github.com/earthonion/GarlicTransfer).
+  The PS5 Data Transfer code in `vendor/poc` comes from its version 0.3.7. See [vendor/README.md](vendor/README.md)
+  for the changes. The GarlicSaves sign-in (`Garlic.sign_in` in `engine/garlic.py`) is adapted from the device
+  authorisation flow of its version 0.4.0 (`electron/device_auth.cjs`): the same two requests and the same pace,
+  rewritten in Python, with stricter checks of every field GarlicSaves answers, the code's own expiry, a slower pace when
+  GarlicSaves asks for one, and its own installation name ("Save Garage").
+- **GTA-VI-61-CheatCodes-Unlocker** (formerly GTA-VI-Early-Cheats) by EizoVoid, GPL-3.0
+  (https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker).
+  Unlocking the 61 story cheats (`engine/cheatdata.py`, `challenges.apply_cheats`) uses its mapping of each cheat to
+  its unlock entry, challenge tracker and button sequence (cheats.csv at commit 69df6155), and its finding that the
+  story unlock marker lets the cheats be used before the story ends. EizoVoid tested the unlock on a PS5.
+
+## Changes in Save Garage
+
+Modified from the projects above, November 2026:
+
+- New ammo and stats editing (`engine/savedit.py`, `engine/statnames.py`) and the matching API.
+- New web interface and artwork (`ui/`, `assets/`, `tools/`).
+- Optional access from other devices on the home network, with a client allow-list.
+- Signing in to GarlicSaves with your own account (1.30.0), adapted from GarlicTransfer 0.4.0's device authorisation,
+  in place of the shared worker key GarlicSaves has revoked.
+- Renamed and rebranded; new default port 7283; comments translated to English.
+- Sending back to consoles that ask for the newer console information and IPv6 data (1.31.0, GitHub issue #7),
+  ported by HelloMoon-1 (pull request #10) from ImNotTom's findings on a PS5 Pro, and the help that names the
+  network adapter when it has no IPv6 address (1.31.1, pull request #14), and the Windows adapter lookup without psutil
+  with the launchers adding missing packages (1.31.2, pull request #18), both also by HelloMoon-1.
+- Setting the strength, cardio and focus levels in both places the game keeps them (1.32.0), from ShujiJaeger's
+  finding that the game reads them from ScriptCharacterPhysique (HelloMoon-1/save-garage issue #4).
+- The four capacity bars (1.33.0, pull request #22): writing both attribute copies and the stats' points and rank
+  together, and checking on a PS5 that 100 stays after the game saves, from ShujiJaeger.
+- The send-back hint when the PS5 reconnects without opening the IPv6 data connection, the Windows firewall guide
+  (docs/transfer-network.md) and trying another link-local address on a retry (1.33.0, pull request #23), by
+  HelloMoon-1.
+- 1.35.0: unlocking the 61 story cheats (engine and API), with EizoVoid's cheat mapping from
+  GTA-VI-61-CheatCodes-Unlocker.
+- A new interface design with GTA VI artwork, character cards, skill rings and weapon and vehicle pictures (see
+  "Artwork, images, fonts and icons" below).
+
+## Services and assets
+
+- **GarlicSaves** (https://garlicsaves.com) decrypts and re-encrypts saves and derives Data Transfer keys. Save
+  Garage signs in to it with your own GarlicSaves account and sends the worker key GarlicSaves gives that sign-in.
+- **psutil** by Giampaolo Rodola, BSD 3-Clause License (its licence is in the package): finds the IPv6 address of the
+  network adapter a PS5 uses when it asks for IPv6 data.
+
+## Artwork, images, fonts and icons
+
+These are not covered by the GPL, which covers Save Garage's own code and drawings.
+
+- **GTA VI artwork and game images are (c) Rockstar Games / Take-Two Interactive**, used in a fan-made tool. Save Garage
+  is not made, approved or endorsed by Rockstar Games or Take-Two Interactive. The official artwork in `ui/art` comes
+  from Rockstar Games' GTA VI website (https://www.rockstargames.com/VI), resized. The weapon and vehicle pictures in
+  `ui/art/weapons` and `ui/art/vehicles` come from GTA Wiki (https://gta.wiki), resized; they show GTA VI and are used
+  as fair use under the wiki's own tag for game images (the wiki's CC BY-NC-SA 3.0 licence covers its text, not these
+  files). `ui/art/CREDITS.md` credits every image, with a link to its source and its uploader, and the app shows the
+  same credits in its Image credits view.
+- **Archivo** (Omnibus-Type) and **Onest** (the Onest project authors) fonts, SIL Open Font License 1.1
+  (`ui/fonts/Archivo-OFL.txt`, `ui/fonts/Onest-OFL.txt`).
+- **Lucide** icons, ISC licence (`ui/icons-LICENSE.txt`). The GitHub mark is from Simple Icons, CC0.
+- The Save Garage wordmark, the app icon and the gun and ammo icons were drawn for Save Garage. `tools/make_art.py`
+  draws the scene of the README banner; it contains no game assets.
+
+## ViceHex
+
+Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
+Modified version, not the official Save Garage. Modified by ViceHex on 2026-11-29.
+Additional dependency: cryptography (see its package licences).
