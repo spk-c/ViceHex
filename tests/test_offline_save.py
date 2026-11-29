@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "engine"), str(ROOT / "vendor")]
 import app
 import offline_save as offline
+import jsonedit
 from test_editor_roundtrip import fixture, ammo_edit
 
 
@@ -72,6 +73,17 @@ class OfflineTests(unittest.TestCase):
             offline.edit(fixture(), {"unknown": 1})
         with self.assertRaises(ValueError):
             offline.edit(fixture(), {}, output_format="ASAV")
+
+    def test_json_string_scanner(self):
+        raw = json.dumps({"a": 'escaped " quote', "b": [1, 2]}, separators=(",", ":")).encode()
+        self.assertEqual(json.loads(jsonedit.get(raw, ["a"])), 'escaped " quote')
+        self.assertEqual(jsonedit.get(raw, ["b", 1]), b"2")
+        # A long unterminated string cannot induce regex backtracking.
+        invalid = bytes([34]) + bytes([92, 92, 92, 34]) * 50000
+        with self.assertRaises(jsonedit.PathError):
+            jsonedit.skip(invalid, 0)
+        with self.assertRaises(jsonedit.PathError):
+            list(jsonedit._children(b'{"a" 1}', 0))
 
     def test_codec_pin(self):
         with tempfile.TemporaryDirectory() as d:
@@ -136,7 +148,7 @@ class OfflineHttpTests(unittest.TestCase):
             self.assertEqual(code, 200)
             self.assertIn(b"app.js", content)
             self.assertEqual(self.request("/api/state")[0], 200)
-            self.assertEqual(self.request("/api/discover", b"")[0], 403)
+            self.assertEqual(self.request("/api/discover", b"{}")[0], 403)
             self.assertEqual(self.request("/api/offline/inspect", fixture())[0], 200)
             self.assertTrue(json.loads(self.request("/api/offline/status")[1])["offlineOnly"])
             job.assert_not_called()
@@ -167,7 +179,7 @@ class OfflineHttpTests(unittest.TestCase):
             url = "/api/offline/export?file=" + slot
             self.assertEqual(self.request(url + "&original=1")[1], fixture())
             self.assertEqual(offline.inspect(self.request(url)[1])["ammo"][0]["value"], 100)
-            self.assertEqual(self.request("/api/upload", b"")[0], 403)
+            self.assertEqual(self.request("/api/upload", b"{}")[0], 403)
             self.assertEqual(self.request("/api/restore", b"{}")[0], 200)
             self.assertFalse(wait_job()["slots"][0]["modified"])
             self.assertEqual(self.request(url)[1], fixture())

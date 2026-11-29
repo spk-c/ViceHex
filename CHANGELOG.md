@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.37.0 (preview)
+
+- Add isolated offline ASAV/JSAV file import and export, with all nine visual editor tabs and no GarlicSaves login.
+- Add original backup downloads, SHA-256 verification, CLI tools and optional externally supplied pinned ASAV codec.
+- Replace JSON string matching with a linear scanner and restrict browser download URLs.
+- Real PS5 ASAV restore and Android compatibility remain unverified.
 
 - Refine the editor into a compact workspace with a unified save selector and section navigation, clearer typography, restrained colours, and mobile layouts.
 - Retain all edit and risk semantics, add vertical keyboard navigation and preserve sidebar scroll position.

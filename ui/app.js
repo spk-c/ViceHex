@@ -2301,7 +2301,8 @@
       fetch('/api/offline/export?file=' + encodeURIComponent(slot.file) + (original ? '&original=1' : ''), {cache:'no-store'}).then(async response => {
         if (!response.ok) throw new Error('Export failed');
         const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
-        link.href = url; link.download = slot.subtitle + (original ? '.backup' : '.edited');
+        if (!url.startsWith('blob:')) { URL.revokeObjectURL(url); throw new Error('Invalid download URL'); }
+        link.href = url; link.download = String(slot.subtitle).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 160) + (original ? '.backup' : '.edited');
         link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       }).catch(e => toast(e.message, 'error'));
       return;

@@ -31,7 +31,7 @@ if DESKTOP and not DATA.exists() and (APP_SUPPORT / 'SaveGarage').is_dir():
 # GarlicTransfer (Electron) user-data folder, used to reuse a pairing it already made.
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
 OFFLINE_ONLY = os.environ.get('VICEHEX_OFFLINE_ONLY') == '1'
-VERSION = '1.36.4'
+VERSION = '1.37.0'
 PORT = int(os.environ.get('VICEHEX_PORT', '7284' if OFFLINE_ONLY else '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless VICEHEX_HOST says otherwise. VICEHEX_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -1663,7 +1663,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {'error': 'forbidden'})
         LAST_SEEN['t'] = time.time()
         if self.headers.get('Content-Type') != 'application/octet-stream':
-            return self._send(415, {'error': 'expected_binary'})
+            return self._reject_post(415, 'expected_binary')
         try:
             n = int(self.headers.get('Content-Length') or 0)
             # For edit requests the first 4 bytes encode the length of UTF-8 JSON
@@ -1694,16 +1694,32 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return self._send(500, {'error': 'offline_failed'})
 
+    def _reject_post(self, status, error):
+        """Consume small rejected bodies before closing (avoids TCP resets on Windows)."""
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+            if 0 < n <= 65536:
+                old_timeout = self.connection.gettimeout()
+                self.connection.settimeout(1)
+                try:
+                    self.rfile.read(n)
+                finally:
+                    self.connection.settimeout(old_timeout)
+        except (ValueError, OSError):
+            pass
+        self.close_connection = True
+        return self._send(status, {'error': error})
+
     def do_POST(self):
         if not self._local_only():
-            return self._send(403, {'error': 'forbidden'})
+            return self._reject_post(403, 'forbidden')
         try:
             path = self.path.split('?')[0]
             if path in ('/api/offline/inspect', '/api/offline/edit'):
                 return self._offline_post(path)
             if OFFLINE_ONLY and path == '/api/offline/import':
                 if self.headers.get('Content-Type') != 'application/octet-stream':
-                    return self._send(415, {'error': 'expected_binary'})
+                    return self._reject_post(415, 'expected_binary')
                 n = int(self.headers.get('Content-Length') or 0)
                 if not 0 < n <= offline_save.MAX_SIZE:
                     return self._send(413, {'error': 'invalid_size'})
@@ -1717,9 +1733,9 @@ class H(BaseHTTPRequestHandler):
                 except (ValueError, money.SaveError, OSError, KeyError, TypeError, IndexError, struct.error) as e:
                     return self._send(400, {'error': 'offline_invalid', 'detail': str(e)})
             if OFFLINE_ONLY and path not in ('/api/patch', '/api/restore', '/api/preview', '/api/stunt-edits'):
-                return self._send(403, {'error': 'offline_only'})
+                return self._reject_post(403, 'offline_only')
             if path not in POST_ROUTES:
-                return self._send(404, {'error': 'not_found'})
+                return self._reject_post(404, 'not_found')
             n = int(self.headers.get('Content-Length') or 0)
             if n < 0 or (OFFLINE_ONLY and n > 1024 * 1024):
                 raise ValueError('invalid Content-Length')

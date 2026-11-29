@@ -27,7 +27,9 @@ for (const event of ['dragleave','drop']) drop.addEventListener(event, e => { e.
 drop.addEventListener('drop', e => choose(e.dataTransfer.files[0]));
 function download(blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (!url.startsWith('blob:')) { URL.revokeObjectURL(url); throw new Error('Invalid download URL'); }
+  a.href = url; a.download = String(name).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 180);
+  a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 byId('backup').onclick = () => { if (file) download(file, file.name + '.backup'); };
 byId('manifest').onclick = () => { if (report) download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),file.name + '.verification.json'); };
