@@ -25,7 +25,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 
 ## Later: usability and compatibility
 
-- [ ] Evaluate macOS Intel builds and a signed Windows installer.
+- [x] Add macOS Intel builds and a per-user Windows installer to release CI.
+- [ ] Obtain production signing and notarization for installers and macOS binaries.
 - [ ] Improve accessibility and translation coverage.
 - [ ] Document supported game and system versions from verified community reports.
 - [ ] Expand the mapped hash database using reproducible research.

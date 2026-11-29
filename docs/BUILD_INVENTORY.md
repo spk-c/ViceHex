@@ -12,4 +12,6 @@ To verify a downloaded release with the source checkout:
 python tools/check_release.py PATH_TO_DOWNLOADS --version 1.36.2 --require-sbom --all
 ```
 
+For version 1.36.3 and newer, add --extended to --all to require four native desktop archives plus the Windows setup executable and its checksum. The setup executable contains the same files as the Windows portable archive; its Python build inventory is the inventory accompanying that ZIP.
+
 Omit --all for a single platform and add --smoke to test the native desktop executable. Only execute trusted release packages. A checksum or inventory is not a digital signature or a guarantee of security.

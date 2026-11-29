@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.36.3
+
+- Add a per-user Windows setup executable and SHA-256 checksum while retaining the portable ZIP.
+- Build and test a separate macOS Intel x64 package alongside Apple Silicon.
+- Verify installer contents against the portable build and test installation and removal on CI.
+- Add synthetic editor round-trip and refusal tests for ammunition and statistics.
+- Validate release assets per platform and architecture.
+
 ## 1.36.2
 
 - Serve static web resources from a startup-built allowlist with fixed MIME types, excluding local backup files and unrelated data.

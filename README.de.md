@@ -25,9 +25,10 @@ Lade unter [GitHub Releases](https://github.com/spk-c/ViceHex/releases/latest) d
 
 | Plattform | Paket | Start |
 |---|---|---|
-| Windows x64 | ZIP | Entpacken, ViceHex.exe starten |
+| Windows x64 | Setup-EXE oder ZIP | Pro Benutzer installieren oder ZIP entpacken und ViceHex.exe starten |
 | Linux x64 | TAR.GZ | Entpacken, ./ViceHex --open ausführen |
-| macOS ARM64 | ZIP | Entpacken, ViceHex.app öffnen |
+| macOS ARM64 (Apple Silicon) | ZIP | Entpacken, ViceHex.app öffnen |
+| macOS x64 (Intel) | ZIP | Entpacken, ViceHex.app öffnen |
 
 Prüfe die SHA-256-Prüfsumme. Die Windows- und macOS-Pakete sind nicht produktiv signiert; beachte die Betriebssystemwarnungen.
 

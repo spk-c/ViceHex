@@ -7,6 +7,7 @@ import hashlib
 import http.client
 import json
 import os
+import platform as host_platform
 from pathlib import Path, PurePosixPath
 import re
 import socket
@@ -52,20 +53,34 @@ def verify_sbom(package, revision=None):
     print('Verified build inventory:', bom_path.name, flush=True)
 
 
-def verify(directory, version=None, all_platforms=False, require_sbom=False, revision=None):
+LEGACY_TARGETS = {('windows', 'x64'), ('linux', 'x64'), ('macos', 'arm64')}
+EXTENDED_TARGETS = LEGACY_TARGETS | {('macos', 'x64')}
+
+
+def native_arch():
+    return {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(host_platform.machine().lower(), host_platform.machine().lower())
+
+
+def verify(directory, version=None, all_platforms=False, require_sbom=False, revision=None, extended=False):
     archives = sorted(p for p in directory.iterdir() if p.name.endswith(('.zip', '.tar.gz')))
     if not archives:
         raise ValueError('No release archives')
-    if all_platforms and (len(archives) != 3 or len(list(directory.glob('*.sha256'))) != 3):
-        raise ValueError('Expected exactly three archives and three checksums')
+    expected = EXTENDED_TARGETS if extended else LEGACY_TARGETS
+    if all_platforms and len(archives) != len(expected):
+        raise ValueError('Expected exactly four archives' if extended else 'Expected exactly three archives')
+    if all_platforms and len(list(directory.glob('*.sha256'))) != len(expected) + int(extended):
+        raise ValueError('Unexpected number of checksums')
     seen = set()
     for path in archives:
         m = re.fullmatch(r'ViceHex-([0-9.]+)-(windows|linux|macos)-(x64|arm64)-desktop\.(zip|tar\.gz)', path.name)
         if not m or (version and m[1] != version) or (m[2] == 'linux') != (m[4] == 'tar.gz'):
             raise ValueError(f'Unexpected package name: {path.name}')
-        if m[2] in seen:
-            raise ValueError(f'Duplicate platform: {m[2]}')
-        seen.add(m[2])
+        target = (m[2], m[3])
+        if target not in EXTENDED_TARGETS:
+            raise ValueError(f'Unsupported platform/architecture: {target}')
+        if target in seen:
+            raise ValueError(f'Duplicate platform/architecture: {target}')
+        seen.add(target)
         checksum = (directory / (path.name + '.sha256')).read_text(encoding='ascii').split()
         if len(checksum) != 2 or checksum[1] != path.name or checksum[0].lower() != digest(path):
             raise ValueError(f'Checksum mismatch: {path.name}')
@@ -86,8 +101,11 @@ def verify(directory, version=None, all_platforms=False, require_sbom=False, rev
         if require_sbom or path.with_name(path.name + '.cdx.json').exists():
             verify_sbom(path, revision)
         print('Verified:', path.name, flush=True)
-    if all_platforms and seen != {'windows', 'linux', 'macos'}:
+    if all_platforms and seen != expected:
         raise ValueError('Missing platform package')
+    if extended and all_platforms:
+        from check_installer import verify_installer
+        verify_installer(directory, version)
     return archives
 
 
@@ -103,8 +121,8 @@ def request(port, path, method='GET', body=None, headers=None):
 
 def smoke(path, version):
     platform = 'windows' if os.name == 'nt' else ('macos' if sys.platform == 'darwin' else 'linux')
-    if f'-{platform}-' not in path.name:
-        raise ValueError('Cannot execute a package for another platform')
+    if f'-{platform}-{native_arch()}-desktop.' not in path.name:
+        raise ValueError('Cannot execute a package for another platform or architecture')
     with tempfile.TemporaryDirectory(prefix='vicehex-smoke-') as name:
         root = Path(name)
         if platform == 'macos':
@@ -178,11 +196,12 @@ if __name__ == '__main__':
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--require-sbom', action='store_true')
     parser.add_argument('--revision')
+    parser.add_argument('--extended', action='store_true', help='Require four native targets and Windows installer with --all')
     args = parser.parse_args()
-    packages = verify(args.directory, args.version, args.all, args.require_sbom, args.revision)
+    packages = verify(args.directory, args.version, args.all, args.require_sbom, args.revision, args.extended)
     if args.smoke:
         platform = 'windows' if os.name == 'nt' else ('macos' if sys.platform == 'darwin' else 'linux')
-        native = [p for p in packages if f'-{platform}-' in p.name]
+        native = [p for p in packages if f'-{platform}-{native_arch()}-desktop.' in p.name]
         if len(native) != 1:
             raise SystemExit('Expected one native package')
         smoke(native[0], args.version)

@@ -1,12 +1,15 @@
-## ViceHex 1.36.2 — Public Beta
+## ViceHex 1.36.3 — Public Beta
 
-Security hardening and release transparency update.
+### New downloads
+- Windows x64 per-user setup executable (no administrator rights required), plus the existing portable ZIP.
+- Separate native macOS Intel x64 and Apple Silicon ARM64 packages.
+- Linux x64 portable archive remains available.
+- SHA-256 checksums for every download; CycloneDX Python build inventories for each portable archive.
 
-- Static UI resources now use a startup-built allowlist and fixed MIME types. Local backups and unrelated files are not served.
-- Four previous CodeQL web-server findings are closed in the follow-up scan. Six medium-severity PS5 network-listener findings remain under review.
-- Each Windows x64, Linux x64 and macOS ARM64 archive is accompanied by a SHA-256 checksum and a CycloneDX Python build-environment inventory, linked to the archive and source commit.
-- Native executable smoke tests and release asset verification are required before publication.
+### Reliability
+- Native smoke tests on all four platform/architecture combinations.
+- Windows installation and uninstallation checks, including byte-for-byte comparison with the tested portable package.
+- New synthetic save round-trip tests for ammunition and statistics, including stale edits, range validation, preserving unrelated sections and combined edits.
+- Validate all fourteen release assets before publication.
 
-Keep an untouched backup of your saves and application data. The encrypted PS5 workflow requires GarlicSaves. Windows and macOS binaries are not production-signed. This remains a public beta; actual PS5 end-to-end transfer testing is outstanding.
-
-See [build inventory scope](https://github.com/spk-c/ViceHex/blob/main/docs/BUILD_INVENTORY.md) and [security review](https://github.com/spk-c/ViceHex/blob/main/docs/SECURITY_REVIEW.md).
+This remains a public beta. Windows and macOS binaries are not production-signed or notarized. Keep an untouched backup of your saves. The encrypted PS5 workflow requires GarlicSaves; real PS5 end-to-end testing is still outstanding. The installer does not remove application save data on uninstall.

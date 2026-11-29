@@ -41,6 +41,8 @@ jobs:
             platform: linux
           - os: macos-latest
             platform: macos
+          - os: macos-15-intel
+            platform: macos
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -76,6 +78,14 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           python tools/check_release.py build_out/artifacts --version "${VERSION%%-rc.*}" --require-sbom --revision "$GITHUB_SHA" --smoke
+      - name: Build and verify Windows installer
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v').Split('-')[0]
+          ./scripts/build_installer.ps1 -Version $version
+          python tools/check_installer.py build_out/artifacts --version $version --smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload directly to draft release
         shell: bash
         env:
@@ -91,17 +101,17 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: Verify all nine assets and publish release
+      - name: Verify all fourteen assets and publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           gh release view "$TAG" --json assets,isDraft > "$RUNNER_TEMP/assets.json"
-          python -c "import os,json,pathlib; d=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'assets.json').read_text()); assert d['isDraft']; names={a['name'] for a in d['assets'] if a['size']>0}; packages={n for n in names if n.endswith(('.zip','.tar.gz'))}; assert len(packages)==3 and len(names)==9; assert all(any('-'+p+'-' in n for n in packages) for p in ('windows','linux','macos')); assert all(n+'.sha256' in names and n+'.cdx.json' in names for n in packages)"
+          python -c "import os,json,pathlib; d=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'assets.json').read_text()); assert d['isDraft']; names={a['name'] for a in d['assets'] if a['size']>0}; packages={n for n in names if n.endswith(('.zip','.tar.gz'))}; assert len(packages)==4 and len(names)==14; assert all(n+'.sha256' in names and n+'.cdx.json' in names for n in packages); setups={n for n in names if n.endswith('-windows-x64-setup.exe')}; assert len(setups)==1 and all(n+'.sha256' in names for n in setups)"
           gh release download "$TAG" --dir "$RUNNER_TEMP/vicehex-release"
           VERSION="${TAG#v}"
-          python tools/check_release.py "$RUNNER_TEMP/vicehex-release" --version "${VERSION%%-rc.*}" --all --require-sbom --revision "$GITHUB_SHA"
+          python tools/check_release.py "$RUNNER_TEMP/vicehex-release" --version "${VERSION%%-rc.*}" --all --extended --require-sbom --revision "$GITHUB_SHA"
           if [[ "$TAG" == *-rc.* ]]; then
             gh release edit "$TAG" --draft=false --prerelease --latest=false
           else

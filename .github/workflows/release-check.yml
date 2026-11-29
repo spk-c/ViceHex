@@ -16,10 +16,16 @@ jobs:
         include:
           - os: windows-latest
             platform: windows
+            arch: x64
           - os: ubuntu-latest
             platform: linux
+            arch: x64
           - os: macos-latest
             platform: macos
+            arch: arm64
+          - os: macos-15-intel
+            platform: macos
+            arch: x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -31,8 +37,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
         run: |
           TAG="$(gh release view --json tagName --jq .tagName)"
-          gh release download "$TAG" --pattern "ViceHex-*-$PLATFORM-*" --dir build_out/published
           VERSION="${TAG#v}"
-          python tools/check_release.py build_out/published --version "${VERSION%%-rc.*}" --smoke
+          VERSION="${VERSION%%-rc.*}"
+          if [[ "$PLATFORM-$ARCH" == macos-x64 && "$VERSION" =~ ^1\.36\.[012]$ ]]; then
+            echo "Intel package was not provided in $TAG"
+            exit 0
+          fi
+          gh release download "$TAG" --pattern "ViceHex-*-$PLATFORM-$ARCH-desktop.*" --dir build_out/published
+          python tools/check_release.py build_out/published --version "$VERSION" --smoke
+          if [[ "$PLATFORM" == windows && ! "$VERSION" =~ ^1\.36\.[012]$ ]]; then
+            gh release download "$TAG" --pattern "ViceHex-*-$PLATFORM-$ARCH-setup.exe*" --dir build_out/published
+            python tools/check_installer.py build_out/published --version "$VERSION" --smoke
+          fi

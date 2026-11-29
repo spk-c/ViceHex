@@ -63,9 +63,10 @@ Get the current desktop preview from [Latest Release](https://github.com/spk-c/V
 
 | Platform | Preview package | Start |
 |---|---|---|
-| Windows x64 | `ViceHex-<version>-windows-x64-desktop.zip` | Extract and run `ViceHex.exe` |
+| Windows x64 | `ViceHex-<version>-windows-x64-setup.exe` or `ViceHex-<version>-windows-x64-desktop.zip` | Run setup (per-user, no administrator rights) or extract the portable ZIP and run `ViceHex.exe` |
 | Linux x64 | `ViceHex-<version>-linux-x64-desktop.tar.gz` | Extract and run `./ViceHex --open` |
-| macOS ARM64 | `ViceHex-<version>-macos-arm64-desktop.zip` | Extract and open `ViceHex.app` |
+| macOS ARM64 (Apple Silicon) | `ViceHex-<version>-macos-arm64-desktop.zip` | Extract and open `ViceHex.app` |
+| macOS x64 (Intel) | `ViceHex-<version>-macos-x64-desktop.zip` | Extract and open `ViceHex.app` |
 
 Compare the archive's SHA-256 digest with its accompanying `.sha256` file before running it. Starting with v1.36.2, each package also has a [CycloneDX Python build-environment inventory](docs/BUILD_INVENTORY.md) (`.cdx.json`). Desktop previews are not production-signed; review platform warnings rather than disabling system protections. Builds are tested in CI, but a successful build does not verify end-to-end PS5 transfers.
 
