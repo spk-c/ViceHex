@@ -7,6 +7,9 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Local web editor, documented PS5 transfer workflow and backup support.
 - [x] Money, weapons, ammunition, stats and supported story-progress edits.
 - [x] Offline inspection of already-decrypted JSAV files.
+- [x] Experimental local file workspace and CLI for JSAV edits and optional verified external ASAV codec.
+- [ ] Verify the offline ASAV workflow on an owned PS5; integrate all visual editor tabs.
+- [ ] Investigate a separate, optional console helper workflow and Android compatibility (license and hardware verification required).
 - [x] Windows x64, Linux x64 and macOS ARM64 desktop releases with SHA-256 files.
 - [x] Cross-platform source tests and HTTP regression tests.
 - [x] Public project website and installation documentation.

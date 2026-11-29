@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money, garlic, savedit
+import offline_save
 
 FROZEN = getattr(sys, 'frozen', False)
 # Desktop mode (packaged builds, or the portable launchers set VICEHEX_DESKTOP=1): per-user data folder,
@@ -29,13 +30,14 @@ if DESKTOP and not DATA.exists() and (APP_SUPPORT / 'SaveGarage').is_dir():
     DATA = APP_SUPPORT / 'SaveGarage'
 # GarlicTransfer (Electron) user-data folder, used to reuse a pairing it already made.
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
+OFFLINE_ONLY = os.environ.get('VICEHEX_OFFLINE_ONLY') == '1'
 VERSION = '1.36.4'
-PORT = int(os.environ.get('VICEHEX_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
+PORT = int(os.environ.get('VICEHEX_PORT', '7284' if OFFLINE_ONLY else '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless VICEHEX_HOST says otherwise. VICEHEX_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
 # the VICEHEX_HOST address.
-BIND = os.environ.get('VICEHEX_HOST', '127.0.0.1')
-ALLOW_NETS = [ipaddress.ip_network(n.strip(), strict=False) for n in os.environ.get('VICEHEX_ALLOW', '127.0.0.0/8').split(',') if n.strip()]
+BIND = '127.0.0.1' if OFFLINE_ONLY else os.environ.get('VICEHEX_HOST', '127.0.0.1')
+ALLOW_NETS = [ipaddress.ip_network(n.strip(), strict=False) for n in ('127.0.0.0/8' if OFFLINE_ONLY else os.environ.get('VICEHEX_ALLOW', '127.0.0.0/8')).split(',') if n.strip()]
 OK_HOSTS = ['127.0.0.1', 'localhost'] + ([BIND] if BIND not in ('', '0.0.0.0', '127.0.0.1', 'localhost') else [])
 GTA_TITLES = ['PPSA01547', 'PPSA38500', 'PPSA29660']   # GTA VI title IDs (regions); PPSA29660: GarlicSaves treats it as GTA VI too
 # the World tab's edits: world.py (time, health, armour), player.py (each character and the relationship), levels.py
@@ -54,7 +56,8 @@ LOCK = threading.RLock()
 
 CFG = {}
 try:
-    CFG = json.loads((DATA / 'config.json').read_text('utf-8'))
+    if not OFFLINE_ONLY:
+        CFG = json.loads((DATA / 'config.json').read_text('utf-8'))
 except Exception:
     pass
 if not isinstance(CFG, dict):
@@ -66,7 +69,7 @@ if not isinstance(CFG, dict):
 # the page, the job log or an error. Releases are installed manually; keep the data folder separate.
 # A key in VICEHEX_DEV_WORKER_KEY, for development and tests only, takes the stored key's place.
 SIGNED_IN = 'garlicSaves'                                   # its entry in config.json
-DEV_KEY = os.environ.get(garlic.DEV_KEY_ENV) if garlic.valid_key(os.environ.get(garlic.DEV_KEY_ENV)) else None
+DEV_KEY = os.environ.get(garlic.DEV_KEY_ENV) if not OFFLINE_ONLY and garlic.valid_key(os.environ.get(garlic.DEV_KEY_ENV)) else None
 
 
 def stored_signin(cfg):
@@ -1453,7 +1456,7 @@ def ui_assets(base):
         assets['/' + candidate.relative_to(base).as_posix()] = (resolved, UI_MIME[candidate.suffix])
 
     for name in ('index.html', 'app.js', 'i18n.js', 'styles.css', 'tokens.css',
-                 'vicehex.css', 'icons-LICENSE.txt'):
+                 'vicehex.css', 'icons-LICENSE.txt', 'offline.html', 'offline.css', 'offline.js'):
         add(base / name)
     for folder, suffixes in (('art', {'.webp', '.svg', '.md', '.txt', '.js'}),
                              ('fonts', {'.woff2', '.txt'}),
@@ -1501,6 +1504,18 @@ class H(BaseHTTPRequestHandler):
             return self._send(403, {'error': 'forbidden'})
         url = urlsplit(self.path)
         path = url.path
+        if path == '/api/offline/status':
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                return self._send(403, {'error': 'forbidden'})
+            LAST_SEEN['t'] = time.time()
+            return self._send(200, {'offlineOnly': OFFLINE_ONLY, 'version': VERSION})
+        if OFFLINE_ONLY:
+            if path == '/':
+                path = '/offline.html'
+            if path not in ('/offline.html', '/offline.css', '/offline.js', '/art/vicehex-mark.svg'):
+                return self._send(403, {'error': 'offline_only'})
+        if path in ('/offline.html', '/offline.js', '/offline.css') and not ipaddress.ip_address(self.client_address[0]).is_loopback:
+            return self._send(403, {'error': 'forbidden'})
         if path == '/api/state':
             LAST_SEEN['t'] = time.time()
             return self._send(200, public_state())
@@ -1574,11 +1589,53 @@ class H(BaseHTTPRequestHandler):
             return self._send(404, {'error': 'not_found'})
         self._send(200, raw=raw, ctype=ctype)
 
+    def _offline_post(self, path):
+        # No LAN access, cross-origin submissions, disk writes, or shared console state.
+        import base64
+        if not ipaddress.ip_address(self.client_address[0]).is_loopback:
+            return self._send(403, {'error': 'forbidden'})
+        LAST_SEEN['t'] = time.time()
+        if self.headers.get('Content-Type') != 'application/octet-stream':
+            return self._send(415, {'error': 'expected_binary'})
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+            # For edit requests the first 4 bytes encode the length of UTF-8 JSON
+            # metadata. This avoids HTTP header limits for large edit sets.
+            max_meta = 1024 * 1024
+            if not 0 < n <= offline_save.MAX_SIZE + (max_meta + 4 if path.endswith('/edit') else 0):
+                return self._send(413, {'error': 'invalid_size'})
+            if path.endswith('/edit'):
+                if n < 6:
+                    raise ValueError('incomplete edit request')
+                size, = struct.unpack('<I', self.rfile.read(4))
+                if not 0 < size <= max_meta or not 0 < n - size - 4 <= offline_save.MAX_SIZE:
+                    raise ValueError('invalid metadata or file size')
+                meta = json.loads(self.rfile.read(size))
+                if not isinstance(meta, dict) or set(meta) - {'edits', 'format'}:
+                    raise ValueError('invalid metadata')
+                edits, target = meta.get('edits', {}), meta.get('format') or None
+                n -= size + 4
+            data = self.rfile.read(n)
+            if len(data) != n:
+                raise ValueError('incomplete file')
+            if path == '/api/offline/inspect':
+                return self._send(200, offline_save.inspect(data))
+            out, report = offline_save.edit(data, edits, output_format=target)
+            return self._send(200, {'output': base64.b64encode(out).decode('ascii'), 'report': report})
+        except (ValueError, money.SaveError, OSError, struct.error) as e:
+            return self._send(400, {'error': 'offline_invalid', 'detail': str(e)})
+        except Exception:
+            return self._send(500, {'error': 'offline_failed'})
+
     def do_POST(self):
         if not self._local_only():
             return self._send(403, {'error': 'forbidden'})
         try:
             path = self.path.split('?')[0]
+            if path in ('/api/offline/inspect', '/api/offline/edit'):
+                return self._offline_post(path)
+            if OFFLINE_ONLY:
+                return self._send(403, {'error': 'offline_only'})
             if path not in POST_ROUTES:
                 return self._send(404, {'error': 'not_found'})
             n = int(self.headers.get('Content-Length') or 0)
@@ -1716,8 +1773,9 @@ def already_running():
     import urllib.request
     try:
         op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with op.open('http://127.0.0.1:%d/api/state' % PORT, timeout=2) as r:
-            return 'titles' in json.loads(r.read().decode('utf-8'))
+        with op.open('http://127.0.0.1:%d/api/%s' % (PORT, 'offline/status' if OFFLINE_ONLY else 'state'), timeout=2) as r:
+            data = json.loads(r.read().decode('utf-8'))
+            return data.get('offlineOnly') is True if OFFLINE_ONLY else 'titles' in data
     except Exception:
         return False
 
@@ -1738,8 +1796,9 @@ def main():
         if open_ui:
             webbrowser.open(url)
         return
-    DATA.mkdir(parents=True, exist_ok=True)
-    load_signin()                               # and a config.json holding a sign-in that others could read is made private
+    if not OFFLINE_ONLY:
+        DATA.mkdir(parents=True, exist_ok=True)
+        load_signin()                           # keep console credentials out of the offline-only service
     srv = ThreadingHTTPServer((BIND, PORT), H)
     print('ViceHex running: ' + url, flush=True)
     if DEV_KEY:

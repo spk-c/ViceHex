@@ -109,6 +109,10 @@ scripts\run_from_source.bat --open
 
 The launch scripts create an isolated Python environment and install dependencies on first use. Useful flags: `--no-browser`, `--port N`, `--host ADDRESS`, `--allow NETWORKS`.
 
+## Offline file workspace (experimental)
+
+Open **Local files** in the web panel, or start with `--offline` (loopback only, port 7284), to inspect or edit an exported JSAV file without a GarlicSaves account. Optional ASAV support requires a separately supplied verified codec. See [offline file workflow](docs/OFFLINE_FILES.md). Outer PS5 containers still require a separate transfer mechanism.
+
 ## Offline JSAV analysis
 
 For already-decrypted GTA VI save files, no PS5, GarlicSaves account or network is needed for these analysis commands:

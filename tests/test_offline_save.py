@@ -1,0 +1,152 @@
+"""Offline file workflow tests; no console, cloud or third-party code."""
+import base64
+import http.client
+import json
+import os
+from pathlib import Path
+import struct
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+from http.server import ThreadingHTTPServer
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "engine"), str(ROOT / "vendor")]
+import app
+import offline_save as offline
+from test_editor_roundtrip import fixture, ammo_edit
+
+
+def asav(plain):
+    return b"ASAV" + struct.pack("<III", 1, 1, 3) + bytes(0x160) + plain
+
+
+class FakeCodec:
+    def decrypt_save(self, raw, log):
+        return raw[0x170:], None, {"ok": True, "index_bad": False}
+    def encrypt_save(self, plain, raw, log):
+        return asav(plain), True
+
+
+class OfflineTests(unittest.TestCase):
+    def test_jsav_edit(self):
+        original = fixture()
+        out, report = offline.edit(original, {"ammo": [ammo_edit()]})
+        self.assertNotEqual(original, out)
+        self.assertEqual(report["originalSha256"], offline.sha(original))
+        self.assertEqual(report["outputSha256"], offline.sha(out))
+        self.assertEqual(offline.inspect(out)["ammo"][0]["value"], 100)
+        self.assertEqual(offline.inspect(original)["ammo"][0]["value"], 5)
+
+    def test_asav_roundtrip(self):
+        original = asav(fixture())
+        out, report = offline.edit(original, {"ammo": [ammo_edit()]}, provider=FakeCodec())
+        self.assertTrue(report["verified"])
+        self.assertEqual(offline.decode(out, provider=FakeCodec()), offline.edit(fixture(), {"ammo": [ammo_edit()]})[0])
+        plain, _ = offline.edit(original, {}, output_format="JSAV", provider=FakeCodec())
+        self.assertEqual(plain, fixture())
+        same, report = offline.edit(original, {}, provider=FakeCodec())
+        self.assertEqual(same, original)
+        self.assertFalse(report["changed"])
+
+    def test_asav_reject_bad_roundtrip(self):
+        c = FakeCodec()
+        c.encrypt_save = lambda plain, raw, log: (raw, True)
+        with self.assertRaisesRegex(ValueError, "round-trip"):
+            offline.edit(asav(fixture()), {"ammo": [ammo_edit()]}, provider=c)
+        c.decrypt_save = lambda raw, log: (fixture(), None, {"ok": False})
+        with self.assertRaisesRegex(ValueError, "integrity"):
+            offline.decode(asav(fixture()), provider=c)
+
+    def test_reject_invalid(self):
+        for bad in (b"", b"ASAV", b"JSAV", b"PK" * 50):
+            with self.subTest(bad=bad[:4]), self.assertRaises((ValueError, struct.error)):
+                offline.inspect(bad)
+        self.assertFalse(offline.inspect(b'{"CodeSaveBlocks":[]}')["editable"])
+        with self.assertRaises(ValueError):
+            offline.edit(b'{"CodeSaveBlocks":[]}', {})
+        with self.assertRaises(ValueError):
+            offline.edit(fixture(), {"unknown": 1})
+        with self.assertRaises(ValueError):
+            offline.edit(fixture(), {}, output_format="ASAV")
+
+    def test_codec_pin(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "not_codec.py"
+            p.write_text("raise AssertionError('must never execute')")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                offline.codec(p)
+        with patch.dict(os.environ, {offline.CODEC_ENV: ""}):
+            with self.assertRaisesRegex(ValueError, "separately supplied"):
+                offline.decode(asav(fixture()))
+
+    def test_copy_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d) / "a", Path(d) / "b"
+            a.write_bytes(fixture())
+            offline.write_copy(a, b, {"ammo":[ammo_edit()]})
+            self.assertEqual(a.read_bytes(), fixture())
+            with self.assertRaises(FileExistsError):
+                offline.write_copy(a, b, {})
+            with self.assertRaises(FileExistsError):
+                offline.write_copy(a, a, {})
+
+
+class OfflineHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), app.H)
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": .02}, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.thread.join, 3)
+        self.addCleanup(self.server.shutdown)
+
+    def request(self, path, body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            conn.request("GET" if body is None else "POST", path, body=body,
+                         headers={"Content-Type": "application/octet-stream", **(headers or {})})
+            r = conn.getresponse()
+            return r.status, r.read()
+        finally:
+            conn.close()
+
+    def test_offline_assets(self):
+        for path in ("/offline.html", "/offline.css", "/offline.js"):
+            self.assertEqual(self.request(path)[0], 200)
+
+    def test_inspect_and_edit_without_signin(self):
+        with patch.object(app.G, "key", None), patch.object(app, "start_job") as job:
+            code, data = self.request("/api/offline/inspect", fixture())
+            self.assertEqual(code, 200)
+            self.assertEqual(json.loads(data)["format"], "JSAV")
+            meta = json.dumps({"edits": {"ammo": [ammo_edit()]}, "format": "JSAV"}).encode()
+            code, data = self.request("/api/offline/edit", struct.pack("<I", len(meta)) + meta + fixture())
+            self.assertEqual(code, 200, data)
+            output = json.loads(data)
+            self.assertEqual(offline.inspect(base64.b64decode(output["output"]))["ammo"][0]["value"], 100)
+            job.assert_not_called()
+
+    def test_offline_only_refuses_console(self):
+        with patch.object(app, "OFFLINE_ONLY", True), patch.object(app, "start_job") as job:
+            code, content = self.request("/")
+            self.assertEqual(code, 200)
+            self.assertIn(b"Offline save editor", content)
+            self.assertEqual(self.request("/api/state")[0], 403)
+            self.assertEqual(self.request("/api/discover", b"{}")[0], 403)
+            self.assertEqual(self.request("/api/offline/inspect", fixture())[0], 200)
+            self.assertTrue(json.loads(self.request("/api/offline/status")[1])["offlineOnly"])
+            job.assert_not_called()
+
+    def test_reject_bad_requests(self):
+        self.assertEqual(self.request("/api/offline/inspect", fixture(), {"Origin":"https://evil.example"})[0], 403)
+        self.assertEqual(self.request("/api/offline/inspect", fixture(), {"Content-Type":"text/plain"})[0], 415)
+        self.assertEqual(self.request("/api/offline/inspect", b"")[0], 413)
+        self.assertEqual(self.request("/api/offline/edit", b"bad")[0], 400)
+        self.assertEqual(self.request("/api/offline/edit", struct.pack("<I", 9999999) + b"{}" + fixture())[0], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()
