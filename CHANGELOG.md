@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.39.0 (source preview)
+## 1.39.0 (public beta candidate)
 
 - Add local, reference-backed weapon configuration and vehicle plate/RGB presets, and supported consumable quantity transfers.
 - Add reusable versioned max-value profiles, previewed against each target save, with explicit group selection and same-format verified export.

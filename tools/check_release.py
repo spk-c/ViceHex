@@ -190,6 +190,35 @@ def smoke(path, version, offline=False):
                         if status != 200 or json.loads(raw) != {'slots': []}:
                             raise RuntimeError('Wrapped VIctory archive recognition failed')
                         print('Native wrapped VIctory ZIP smoke test passed:', path.name, flush=True)
+                    if tuple(map(int, version.split('.'))) >= (1, 39, 0):
+                        import base64
+                        import struct
+                        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tests'))
+                        try:
+                            from test_consumables import fixture
+                            from save_presets import DEFAULT_POLICY
+                            from offline_save import preset_transfer
+                        finally:
+                            sys.path.pop(0)
+                        original=fixture()
+                        policy=json.dumps(dict(DEFAULT_POLICY,health=False,armour=False,ammo=False,cash=False,checking=False)).encode()
+                        expected,_=preset_transfer(original,policy,'max','lucia','max')
+                        body=struct.pack('<I',len(original))+original+policy
+                        headers={'Content-Type':'application/octet-stream','X-ViceHex-Mode':'max','X-ViceHex-Character':'lucia'}
+                        status,raw=request(port,'/api/offline/presets/list','POST',body,headers)
+                        if status!=200:
+                            raise RuntimeError('Native preset preview failed')
+                        preview=json.loads(raw)['report']
+                        if [r['id'] for r in preview['options']]!=['max']:
+                            raise RuntimeError('Unexpected native preset options')
+                        headers.update({'X-ViceHex-Item':'max','X-ViceHex-Target-Sha':hashlib.sha256(original).hexdigest(),'X-ViceHex-Donor-Sha':hashlib.sha256(policy).hexdigest()})
+                        status,raw=request(port,'/api/offline/presets/import','POST',body,headers)
+                        if status!=200:
+                            raise RuntimeError('Native preset export failed')
+                        result=json.loads(raw)
+                        if not result['report']['verified'] or base64.b64decode(result['output'])!=expected:
+                            raise RuntimeError('Native preset output differs from expected JSAV')
+                        print('Native preset preview/export smoke test passed:',path.name,flush=True)
                     print('Native offline service smoke test passed:', path.name, flush=True)
                     return
                 for url in ('/', '/app.js', '/vicehex.css', '/art/vicehex-mark.svg'):

@@ -83,11 +83,11 @@ The converter retains destination slot metadata and verifies the decoded result 
 
 ViceHex runs a local web panel with its own Vice City-inspired design and multiple interface languages. It does not automatically check for or install updates.
 
-The 1.39.0 source preview adds local reference presets and reusable max-value profiles. These features are experimental and not included in the older public downloads. See [preset workflow](docs/PRESET_RESEARCH.md) for limitations and supported fields.
+Version 1.39.0 adds local reference presets and reusable max-value profiles. These features are experimental and not included in older public downloads. See [preset workflow](docs/PRESET_RESEARCH.md) for limitations and supported fields.
 
 ## Download
 
-Get [v1.38.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.38.0) for Windows, Linux or macOS, including the converter and Xbox-compatible profile tools. For newer changes, [run from source](#run-from-source).
+Get the [latest published Public Beta](https://github.com/spk-c/ViceHex/releases/latest) for Windows, Linux or macOS. The 1.39.0 release candidate adds presets and transfers; packages become available only after release verification. For unreleased changes, [run from source](#run-from-source).
 
 | Platform | Preview package | Start |
 |---|---|---|
