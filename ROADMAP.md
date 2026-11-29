@@ -25,7 +25,8 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [ ] PS5 validation of missing-ammo additions; validate new consumable/tool entries and capacity rules.
 - [x] Vehicle editor: identify outer CRC32 and implement experimental plate edits for validated simple records.
 - [x] Parse both observed vehicle block layouts and add experimental light-state reset and component inspection.
-- [ ] Validate plate and light-state edits on PS5; use the block comparison tool to identify fuel, paint, tuning, engine repair and model-specific references.
+- [x] Initial PS5 success for plate editing and light-state reset (maintainer report, 2026-11-29).
+- [ ] Verify save/reload persistence and additional vehicle models on PS5; use the block comparison tool to identify fuel, paint, tuning, engine repair and model-specific references.
 - [ ] Character customization: validate wardrobe, hairstyle and appearance entries.
 - [ ] World editor: validate spawn coordinates and gang-heat state across save/reload.
 

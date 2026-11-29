@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Parse and validate both observed vehicle block layouts; expand experimental plate support to matching extended records.
-- Inspect saved component values and optionally reset existing named light-state values to an observed reference of 4.0. In-game repair remains unverified.
+- Inspect saved component values and optionally reset existing named light-state values to an observed reference of 4.0. Initial PS5 success for both plate editing and light reset was reported by the project maintainer on 2026-11-29; save/reload persistence remains unverified.
 - Add read-only before/after vehicle block comparison and seven regression tests.
 
 ## 1.37.1 (preview)

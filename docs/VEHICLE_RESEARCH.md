@@ -26,10 +26,14 @@ Tag 2 contains arrays of floats in some extended records. Tags 3 and 4 can hold 
 
 The editor now validates complete framing and permits plates in both known layouts, retaining the existing ASCII and CRC guards. It also exposes a separately selected experimental light reset: only already present, recognized lamp hashes in tag 8 with values within 0..4, and at least one other lamp at 4.0 in the same record. Lower existing lamp values are set to 4.0. Other entries are untouched. This observed reference is not a proven repair maximum. No whole-car repair, engine-health, fuel, paint or model replacement is claimed. The header, unknown fields, other blocks and other sections remain unchanged except the intended bytes and CRC.
 
-Local corpus recheck: 104/104 records parsed, 100 eligible plate fields, one eligible light-reset record. One extended plate edit and one four-component light reset were verified in memory with valid CRCs and byte-identical unrelated sections. The source saves were never modified. No PS5 load/reload has been performed.
+Local corpus recheck: 104/104 records parsed, 100 eligible plate fields, one eligible light-reset record. One extended plate edit and one four-component light reset were verified in memory with valid CRCs and byte-identical unrelated sections. The source saves were never modified. At the time of this corpus check, no PS5 load/reload had been performed.
 
 For controlled before/after experiments, use:
 ```sh
 python tools/compare_vehicles.py before.jsav after.jsav
 ```
 The read-only comparison matches unique record IDs and model hashes, reports changed byte ranges within equal-sized blocks and changed component values. It cannot write saves. To establish a field, change exactly one thing in a disposable game save, then compare the original and new decrypted JSAV. Retain private reports locally.
+
+## Initial console validation (2026-11-29)
+
+The ViceHex maintainer reported successful in-game results on PS5 for both the license-plate edit and experimental light-state reset. This is a user-reported console result, not an independently reproduced test. The exact vehicle models, game build, record variants and subsequent save/reload persistence were not provided. Both features retain their experimental status pending broader coverage and persistence tests. This report does not validate engine, fuel, paint, model-swap or whole-vehicle repair edits.
