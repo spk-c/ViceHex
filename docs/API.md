@@ -381,8 +381,7 @@ its command line.
 
 The sign-in is stored as `"garlicSaves": {"workerKey", "installationId", "username"}` in `config.json` in the data
 folder, written with mode 600 (a `config.json` holding a sign-in that others can read is set back to 600 at start-up);
-`POST /api/signout` takes it out again and keeps the other settings. The update install and rollback
-(engine/bootstrap.py) never write to the data folder's `config.json`. The `workerKey` setting of versions before 1.30.0
+`POST /api/signout` takes it out again and keeps the other settings. Releases are installed manually; retain the data folder when upgrading. The `workerKey` setting of versions before 1.30.0
 is no longer read.
 
 ## Updates

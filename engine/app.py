@@ -27,7 +27,7 @@ if DESKTOP and not DATA.exists() and (APP_SUPPORT / 'SaveGarage').is_dir():
     DATA = APP_SUPPORT / 'SaveGarage'
 # GarlicTransfer (Electron) user-data folder, used to reuse a pairing it already made.
 GT_DIR = Path.home() / 'Library' / 'Application Support' / 'garlic-transfer' if MAC else Path(os.environ.get('APPDATA', '')) / 'garlic-transfer'
-VERSION = '1.36.0'
+VERSION = '1.36.1'
 PORT = int(os.environ.get('VICEHEX_PORT', '7283'))          # 7283 spells SAVE on a phone keypad
 # The UI listens on this computer only unless VICEHEX_HOST says otherwise. VICEHEX_ALLOW lists the client
 # networks that may use the UI and API (default: this computer). The Host and Origin checks below also accept
@@ -61,8 +61,8 @@ if not isinstance(CFG, dict):
 # The GarlicSaves sign-in. GarlicSaves authorises each installation with the user's own account (garlic.Garlic.sign_in,
 # docs/API.md). The worker key it gives is kept with the installation ID and the username in config.json in the data
 # folder, as "garlicSaves", in a file only its owner can read (mode 600), and is sent nowhere but GarlicSaves: never to
-# the page, the job log or an error. The update install and rollback (bootstrap.py) never touch the data folder's
-# config.json. A key in VICEHEX_DEV_WORKER_KEY, for development and tests only, takes the stored key's place.
+# the page, the job log or an error. Releases are installed manually; keep the data folder separate.
+# A key in VICEHEX_DEV_WORKER_KEY, for development and tests only, takes the stored key's place.
 SIGNED_IN = 'garlicSaves'                                   # its entry in config.json
 DEV_KEY = os.environ.get(garlic.DEV_KEY_ENV) if garlic.valid_key(os.environ.get(garlic.DEV_KEY_ENV)) else None
 
@@ -304,7 +304,13 @@ def run_tool(args, timeout=120):
 # was cancelled or replaced changes nothing when it ends.
 SIGNIN = {'run': 0, 'status': 'idle', 'code': None, 'link': None, 'until': None, 'error': None, 'http': None, 'stop': None}
 # the jobs that go through GarlicSaves (the key relay, decrypt, encrypt): refused with not_signed_in without a key
-NEEDS_SIGNIN = ('/api/pair', '/api/download', '/api/patch', '/api/upload')
+NEEDS_SIGNIN = ('/api/pair', '/api/download', '/api/patch', '/api/patch-many', '/api/upload')
+POST_ROUTES = frozenset((
+    '/api/discover', '/api/console', '/api/network', '/api/cancel', '/api/quit',
+    '/api/signin', '/api/signin/cancel', '/api/signout', '/api/pair', '/api/download',
+    '/api/choose-account', '/api/stunt-edits', '/api/preview', '/api/patch',
+    '/api/patch-many', '/api/copy-edits', '/api/restore', '/api/upload',
+))
 
 
 def signin_start():
@@ -1517,9 +1523,15 @@ class H(BaseHTTPRequestHandler):
         if not self._local_only():
             return self._send(403, {'error': 'forbidden'})
         try:
-            n = int(self.headers.get('Content-Length') or 0)
-            body = json.loads(self.rfile.read(n) or b'{}') if n else {}
             path = self.path.split('?')[0]
+            if path not in POST_ROUTES:
+                return self._send(404, {'error': 'not_found'})
+            n = int(self.headers.get('Content-Length') or 0)
+            if n < 0:
+                raise ValueError('negative Content-Length')
+            body = json.loads(self.rfile.read(n) or b'{}') if n else {}
+            if not isinstance(body, dict):
+                raise ValueError('request body must be an object')
             if path == '/api/discover':
                 cons = discover()
                 return self._send(200, {'consoles': cons})
@@ -1580,31 +1592,40 @@ class H(BaseHTTPRequestHandler):
                 ids = [i for i in (body.get('groups') or []) if i in {g[0] for g in savedit.STUNT_GROUPS}]
                 return self._send(200, {'edits': savedit.stunt_edits(savedit.section(slot_bytes(slot), money.SEC_STAT), ids)})
             if path == '/api/preview':                 # the 100% checklist after the edits picked so far (nothing is written)
-                slot = slot_by_file(body.get('file') or '')
+                if not isinstance(body.get('file'), str) or not body['file']:
+                    raise ValueError('file must be a non-empty string')
+                slot = slot_by_file(body['file'])
                 if not slot:
                     raise Fail('no_slot')
                 return self._send(200, completion_preview(slot, body))
             if path == '/api/patch':                   # every edit for one save in one request
                 slot = body['slot']
+                if not isinstance(slot, str) or not slot:
+                    raise ValueError('slot must be a non-empty string')
+                if not slot_by_file(slot):
+                    raise Fail('bad_slot')
                 edits = patch_edits(body)
                 return self._send(200, {'job': start_job('patch', lambda: job_patch(slot, edits))})
             if path == '/api/patch-many':              # several saves in one job (issue #27): {"items": [{"slot": ..., edits}, ...]}
                 items = body.get('items') if isinstance(body, dict) else None
-                if not isinstance(items, list) or not items or len(items) > 32 or not all(isinstance(i, dict) and i.get('slot') for i in items):
-                    raise Fail('bad_request')
+                if not isinstance(items, list) or not items or len(items) > 32 or not all(isinstance(i, dict) and isinstance(i.get('slot'), str) and i['slot'] for i in items):
+                    raise ValueError('items must be a non-empty list of at most 32 objects with string slots')
                 if any(not slot_by_file(i['slot']) for i in items) or len({i['slot'] for i in items}) != len(items):
                     raise Fail('bad_slot')
                 todo = [(i['slot'], patch_edits(i)) for i in items]
                 return self._send(200, {'job': start_job('patch', lambda: job_patch_many(todo))})
             if path == '/api/copy-edits':              # one save's edits matched to other saves (issue #27), nothing written
-                src = slot_by_file(body.get('from') or '') if STATE['session'] else None
+                source = body.get('from')
                 to = body.get('to')
-                if not src or not isinstance(to, list) or not to or not all(isinstance(t, str) for t in to):
-                    raise Fail('bad_request')
+                if not isinstance(source, str) or not source or not isinstance(to, list) or not to or not all(isinstance(t, str) and t for t in to):
+                    raise ValueError('from and to must contain non-empty slot names')
+                src = slot_by_file(source)
+                if not src:
+                    raise Fail('bad_slot')
                 if any(not slot_by_file(t) or t == src['file'] for t in to):
                     raise Fail('bad_slot')
                 import copyedits
-                edits = patch_edits(body.get('edits') or {})
+                edits = patch_edits(body.get('edits', {}))
                 sb = slot_bytes(src)
                 results = {}
                 for t in to:

@@ -1,11 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.36.1
+
+- Require GarlicSaves authentication for batch-edit jobs.
+- Return HTTP 400 for malformed JSON bodies and invalid slot arguments.
+- Validate copy-edits and completion-preview requests before processing.
+- Return HTTP 404 for unknown POST endpoints regardless of console/session state.
+- Remove obsolete updater references.
+- Add twelve HTTP regression tests using synthetic data.
+- Support regular version tags for public beta releases, with release assets and individual SHA-256 checksums.
+
+## 1.36.0 RC1
 
 - Independent ViceHex branding and VX artwork.
 - Redesigned local web interface.
 - Removed the update checker and automatic installation.
 - Added local JSAV analysis and research tools.
-- Added cross-platform CI, repository privacy checks and manual build workflow.
-
-The current engine version is 1.36.0. No new release is claimed until packages are built and validated.
+- Added cross-platform CI, repository privacy checks and desktop release workflow.
