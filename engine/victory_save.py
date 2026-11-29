@@ -151,37 +151,59 @@ def configured_root():
 
 
 def archive_entries(raw):
-    """Read canonical VIctory exports in memory. Never extract paths to disk."""
+    """Read canonical exports or full title-directory backups, without extraction.
+
+    A wrapped backup may include diagnostic files outside saves/storage. Validate
+    their names and ZIP metadata but never decompress or copy those files.
+    """
     if not 0 < len(raw) <= MAX_ARCHIVE:
         raise ValueError("Invalid archive size")
-    entries, seen, total = {}, set(), 0
+    entries, seen, files, names, total = {}, set(), set(), set(), 0
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        if len(z.infolist()) > 4096:
+        infos = z.infolist()
+        if len(infos) > 4096:
             raise ValueError("Too many ZIP entries")
-        for info in z.infolist():
+        title = "7952987A"
+        wrapped = any(i.filename.rstrip("/") == title or i.filename.startswith(title + "/") for i in infos)
+        for info in infos:
             name = info.filename
             parts = name.rstrip("/").split("/")
-            if (not parts or parts[0] not in ("saves", "storage") or
-                    (len(parts) == 1 and not info.is_dir()) or
-                    any(re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])", part.split(".")[0]) for part in parts) or
+            if (not parts or "\x00" in info.orig_filename or
+                    any(re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9\u00b9\u00b2\u00b3]|LPT[1-9\u00b9\u00b2\u00b3])", part.split(".")[0]) for part in parts) or
                     any(not part or part in (".", "..") or part.endswith((" ", ".")) or
                         any(ord(c) < 32 or c in '\\:<>"|?*' for c in part) for part in parts) or
                     stat.S_ISLNK(info.external_attr >> 16) or
                     info.flag_bits & 1 or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
                 raise ValueError("Invalid VIctory archive entry")
+            if wrapped and parts[0] != title:
+                raise ValueError("Mixed VIctory archive roots")
             key = name.rstrip("/").casefold()
             if key in seen:
                 raise ValueError("Duplicate archive entry")
             seen.add(key)
+            names.add(key)
+            if not info.is_dir():
+                files.add(key)
+            if wrapped:
+                parts = parts[1:]
+                if not parts:
+                    if not info.is_dir():
+                        raise ValueError("Invalid title directory")
+                    continue
+                if parts[0] not in ("saves", "storage"):
+                    # Crash reports, dumps and other runtime data are not saves.
+                    continue
+                name = "/".join(parts) + ("/" if info.is_dir() else "")
+            if parts[0] not in ("saves", "storage") or (len(parts) == 1 and not info.is_dir()):
+                raise ValueError("Invalid VIctory archive entry")
+            if any(part.startswith("SettingsProfileSettings") for part in parts):
+                continue
             total += info.file_size
             if total > MAX_ARCHIVE:
                 raise ValueError("Archive exceeds unpacked size limit")
-            if any(part.startswith("SettingsProfileSettings") for part in parts):
-                continue
             entries[name] = z.read(info)
-    file_names = {n.casefold() for n in entries if not n.endswith("/")}
-    if any("/".join(n.casefold().rstrip("/").split("/")[:i]) in file_names
-           for n in entries for i in range(1, len(n.rstrip("/").split("/")))):
+    if any("/".join(n.split("/")[:i]) in files
+           for n in names for i in range(1, len(n.split("/")))):
         raise ValueError("File/directory collision in archive")
     if not any(n.startswith(ZIP_PREFIX) for n in entries):
         raise ValueError("No matching VIctory story profile")
