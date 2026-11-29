@@ -9,6 +9,7 @@ from urllib.parse import urlsplit, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import money, garlic, savedit
 import offline_save
+import victory_save
 
 FROZEN = getattr(sys, 'frozen', False)
 # Desktop mode (packaged builds, or the portable launchers set VICEHEX_DESKTOP=1): per-user data folder,
@@ -1691,6 +1692,13 @@ class H(BaseHTTPRequestHandler):
             LAST_SEEN['t'] = time.time()
             return self._send(200, {'offlineOnly': OFFLINE_ONLY, 'version': VERSION})
         if OFFLINE_ONLY:
+            if path == '/api/offline/victory/snapshot':
+                try:
+                    LAST_SEEN['t'] = time.time()
+                    data = victory_save.snapshot(victory_save.configured_root())
+                    return self._send(200, raw=data, ctype='application/zip')
+                except (ValueError, OSError, KeyError, zipfile.BadZipFile) as e:
+                    return self._send(400, {'error': 'victory_snapshot', 'detail': str(e)})
             if path == '/api/offline/archive':
                 try:
                     return self._send(200, raw=offline_archive((parse_qs(url.query).get('original') or [''])[0] == '1'),
@@ -1835,6 +1843,74 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return self._send(500, {'error': 'offline_failed'})
 
+    def _victory_post(self, path):
+        # Offline-only endpoints: bounded binary requests, no client-controlled disk paths.
+        if self.headers.get('Content-Type') != 'application/octet-stream':
+            return self._reject_post(415, 'expected_binary')
+        try:
+            op = path.rsplit('/', 1)[-1]
+            n = int(self.headers.get('Content-Length') or 0)
+            limit = victory_save.MAX_ARCHIVE
+            paired = op in ('compare', 'convert', 'replace')
+            if not 0 < n <= (2 * limit + 4 if paired else limit):
+                return self._reject_post(413, 'invalid_size')
+            data = self.rfile.read(n)
+            if len(data) != n:
+                raise ValueError('Incomplete file')
+            if paired:
+                if n < 6:
+                    raise ValueError('Incomplete pair')
+                size, = struct.unpack_from('<I', data)
+                if not 0 < size <= limit or not 0 < n - size - 4 <= limit:
+                    raise ValueError('Invalid pair sizes')
+                first, data = data[4:4+size], data[4+size:]
+            LAST_SEEN['t'] = time.time()
+            if op == 'slots':
+                return self._send(200, {'slots': list(victory_save.archive_slots(victory_save.archive_entries(data)).values())})
+            if op == 'extract':
+                slot = self.headers.get('X-ViceHex-Slot', '')
+                entries = victory_save.archive_entries(data)
+                info = victory_save.archive_slots(entries).get(slot)
+                if not info:
+                    raise ValueError('Unknown story slot')
+                raw = entries[info['path']]
+                offline_save.decode(raw)
+                return self._send(200, raw=raw, ctype='application/octet-stream')
+            if op == 'chives':
+                raw = victory_save.extract_chives(data)
+                offline_save.decode(raw)
+                return self._send(200, raw=raw, ctype='application/octet-stream')
+            if op in ('compare', 'convert'):
+                if data.startswith(b'SLAYER1'):
+                    data = victory_save.extract_chives(data)
+                if first.startswith(b'SLAYER1'):
+                    first = victory_save.extract_chives(first)
+                if op == 'compare':
+                    return self._send(200, offline_save.compare(first, data))
+                # Fail closed for a mismatching section schema before conversion.
+                report = offline_save.compare(first, data)
+                if report['sourceOnly'] or report['targetOnly']:
+                    raise ValueError('Source and destination section IDs differ')
+                out, _ = offline_save.convert_to_template(first, data)
+                return self._send(200, raw=out, ctype='application/octet-stream')
+            if op == 'replace':
+                out = victory_save.archive_replace(first, data)
+                # Store an exclusive verified backup before returning any replacement ZIP.
+                directory = DATA / 'victory-backups'
+                directory.mkdir(parents=True, exist_ok=True)
+                name = 'before-export-' + time.strftime('%Y%m%d-%H%M%S') + '-' + secrets.token_hex(6) + '.zip'
+                backup = directory / name
+                with backup.open('xb') as f:
+                    f.write(first)
+                if offline_save.sha(backup.read_bytes()) != offline_save.sha(first):
+                    raise ValueError('Backup verification failed')
+                return self._send(200, raw=out, ctype='application/zip')
+            return self._send(404, {'error': 'not_found'})
+        except (ValueError, OSError, KeyError, struct.error, money.SaveError, zipfile.BadZipFile) as e:
+            return self._send(400, {'error': 'victory_invalid', 'detail': str(e)})
+        except Exception:
+            return self._send(500, {'error': 'victory_failed'})
+
     def _reject_post(self, status, error):
         """Consume small rejected bodies before closing (avoids TCP resets on Windows)."""
         try:
@@ -1857,6 +1933,8 @@ class H(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(15)
             path = self.path.split('?')[0]
+            if OFFLINE_ONLY and path in ('/api/offline/victory/slots', '/api/offline/victory/extract', '/api/offline/victory/chives', '/api/offline/victory/compare', '/api/offline/victory/convert', '/api/offline/victory/replace'):
+                return self._victory_post(path)
             if path in ('/api/offline/inspect', '/api/offline/edit', '/api/offline/probe', '/api/offline/compare'):
                 return self._offline_post(path)
             if OFFLINE_ONLY and path == '/api/offline/import':

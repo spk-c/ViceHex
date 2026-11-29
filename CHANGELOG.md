@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Support ASAV v2 offline with the separately supplied pinned codec; real Xbox and PS5 inner-save decoding and round trips verified.
+- Detect local VIctory profiles, read canonical full-profile ZIPs, preserve unrelated slots/storage and export a replacement ZIP with an exclusive verified backup.
+- Extract PS5 SLAYER1 story data and convert inner ASAV files with a destination template, matching section IDs and byte-level re-decode validation.
+- No live profile writes, PS5 system-container reconstruction or in-game cross-platform loading claims.
+
 - Parse and validate both observed vehicle block layouts; expand experimental plate support to matching extended records.
 - Inspect saved component values and optionally reset existing named light-state values to an observed reference of 4.0. In-game repair remains unverified.
 - Add read-only before/after vehicle block comparison and seven regression tests.

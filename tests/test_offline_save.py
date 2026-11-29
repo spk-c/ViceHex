@@ -55,6 +55,31 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(same, original)
         self.assertFalse(report["changed"])
 
+    def test_asav_v2_and_template_conversion(self):
+        class VersionCodec(FakeCodec):
+            def encrypt_save(self, plain, raw, log):
+                return raw[:0x170] + plain, True
+        c = VersionCodec()
+        v1 = asav(fixture())
+        v2 = v1[:4] + struct.pack("<I", 2) + v1[8:]
+        self.assertEqual(offline.kind(v2), "ASAV")
+        self.assertEqual(offline.asav_header(v2)["platform"], "Xbox/VIctory")
+        self.assertEqual(offline.decode(v2, provider=c), fixture())
+        out, report = offline.edit(v2, {"ammo": [ammo_edit()]}, provider=c)
+        self.assertTrue(report["verified"])
+        self.assertEqual(offline.asav_header(out)["version"], 2)
+        converted, report = offline.convert_to_template(out, v1, provider=c)
+        self.assertTrue(report["verified"])
+        self.assertEqual(offline.asav_header(converted)["version"], 1)
+        self.assertEqual(offline.decode(converted, provider=c), offline.decode(out, provider=c))
+        summary = offline.compare(out, converted, provider=c)
+        self.assertTrue(summary["sameDecodedData"])
+        self.assertEqual(summary["sharedSections"], summary["sourceSections"])
+        with self.assertRaisesRegex(ValueError, "round-trip"):
+            offline.edit(v2, {"ammo": [ammo_edit()]}, provider=FakeCodec())
+        with self.assertRaises(ValueError):
+            offline.kind(v2[:4] + struct.pack("<I", 3) + v2[8:])
+
     def test_asav_reject_bad_roundtrip(self):
         c = FakeCodec()
         c.encrypt_save = lambda plain, raw, log: (raw, True)

@@ -33,7 +33,7 @@ PowerShell: `$env:VICEHEX_ASAV_CODEC = 'C:\path\to\gta6_save_tool.py'`
 
 Linux/macOS: `export VICEHEX_ASAV_CODEC=/path/to/gta6_save_tool.py`
 
-Only the exact SHA-256 documented in engine/offline_save.py is accepted. JSAV editing works without this component. ASAV support covers version 1, kind 1, storage mode 3, with the original ASAV as the encryption template. The outer PS5 container and transfer-key services remain separate.
+Only the exact SHA-256 documented in engine/offline_save.py is accepted. JSAV editing works without this component. ASAV support covers versions 1 (PS5) and 2 (Xbox/VIctory), kind 1, storage mode 3, with the original ASAV as the encryption template. The ASAV version must remain unchanged after editing. The outer PS5 container and transfer-key services remain separate.
 
 ## CLI (including portable Python environments)
 
@@ -54,3 +54,31 @@ The CLI stages and verifies the output before publishing a new file exclusively.
 Reference: [EizoVoid's workflow](https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker). No console helper or external codec code is bundled.
 
 See [local transfer boundary](LOCAL_TRANSFER_BOUNDARY.md) for what the outer PS5 container and key-service workflow still require.
+
+## Xbox / VIctory story saves
+
+Open the file named `0` inside the latest valid `SARC...~hash/vN/` directory in the offline editor (no extension required). A separately configured codec is still required. The advanced inspection report displays the ASAV version, platform, slot, title and size fields.
+
+Read-only discovery, PS5 packed story extraction and standalone slot export:
+
+    python engine/victory_save.py list
+    python engine/victory_save.py list --root PATH_TO_SCID_DIRECTORY
+    python engine/victory_save.py extract-chives chives.dat original-ps5.asav
+    python engine/offline_save.py compare-platforms xbox.asav original-ps5.asav
+    python engine/offline_save.py convert-copy xbox.asav original-ps5.asav converted-ps5.asav
+    python engine/offline_save.py convert-copy original-ps5.asav original-xbox.asav converted-xbox.asav
+    python engine/victory_save.py export-slot converted-xbox.asav NEW_DIRECTORY
+
+The conversion verifies the input and destination template and re-decodes the result byte for byte. It keeps destination template metadata (including slot and title); it does not change account data or recreate a PS5 system container. The standalone CLI Xbox export creates the three verified files 0, 1 and manifest in a new directory, **not** a full VIctory import ZIP. The advanced web workspace separately offers full-profile ZIP export as described below. Do not import it as a complete profile or overwrite your live save tree. In-game loading has not yet been verified. Differences in game build and progress may prevent a cross-platform save from loading despite byte-level validation.
+
+The VIctory companion-file layout is documented by [Noamb15/gta6-ps5-to-victory](https://github.com/Noamb15/gta6-ps5-to-victory) (MIT) and VIctory's XGameSave implementation. No game files, user saves, or third-party codec source are distributed by ViceHex.
+
+### Full-profile ZIP workflow (advanced web tools)
+
+1. Close the game. Start ViceHex in offline-only mode with the codec configured, then open `/offline.html`.
+2. Click **Detect local saves** (uses the normal VIctory data path; set `VICEHEX_VICTORY_ROOT` to an explicit SCID directory when needed), or select a canonical VIctory F1 export ZIP. Select a detected story slot and load it into the editor; optionally open the full visual editor.
+3. Edit and download the inner ASAV v2. Return to the advanced tools if necessary, select the same base profile and select the edited file as the replacement.
+4. Click **Back up and download full VIctory import ZIP**. ViceHex saves the exact original base ZIP in its local runtime data directory under `victory-backups/`, verifies its hash and creates a fresh ZIP with only the matching story slot changed. SettingsProfileSettings containers are deliberately omitted, matching VIctory's native export; other files are preserved.
+5. Copy the replacement ZIP to the game's `Saves` directory and use VIctory's native F1 > IMPORT SAVE workflow. The native importer stages the replacement for next launch and backs up the old live profile before replacing it. Keep the game closed while snapshotting; do not overwrite live files manually.
+
+The ZIP reader accepts canonical exports (top-level saves/storage), at most 64 MiB uncompressed and 4096 entries; rejects traversal, Windows device names, duplicates, encrypted/unsupported entries and file/directory collisions. Only existing story slots with matching section IDs can be replaced. The conversion panel accepts original destination ASAV or an extracted PS5 chives.dat template. This is a byte-verified preview, not confirmation that the game will load a converted profile. No external service is contacted by these operations.

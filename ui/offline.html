@@ -20,6 +20,21 @@
 <label for="compare-section">Section filter</label><select id="compare-section"><option value="">All sections</option><option value="138c815f">ScriptLaw</option><option value="d3f59a5e">Inventory</option><option value="0635cbd9">Statistics</option></select>
 <button id="compare" disabled>Compare saves</button><button id="compare-download" disabled>Download comparison JSON</button>
 <p id="compare-summary" role="status" aria-live="polite"></p><pre id="compare-result"></pre></section>
+<section id="victory-tools" hidden><h2>4. Xbox / VIctory profile</h2>
+<p>Close the game before taking a local profile snapshot. Import a full VIctory export or read your local saves, then choose a story slot. Other saves and storage remain intact in replacement ZIPs.</p>
+<div class="actions"><button id="victory-local">Detect local saves</button><button id="victory-backup" disabled>Download original profile ZIP</button></div>
+<label for="victory-zip">Or open a VIctory profile ZIP</label><input id="victory-zip" type="file" accept=".zip">
+<label for="victory-slot">Story slot</label><select id="victory-slot"></select><button id="victory-load" disabled>Load slot into editor</button>
+<button id="victory-visual" disabled>Open selected file in full visual editor</button>
+<label for="victory-replacement">Replacement Xbox ASAV v2 (edited or converted file)</label><input id="victory-replacement" type="file">
+<button id="victory-export" disabled>Back up and download full VIctory import ZIP</button>
+<p>Only an existing matching slot is replaced. Copy the new ZIP to VIctory's Saves folder and use F1 &gt; IMPORT SAVE. VIctory backs up the replaced live profile at next start. Loading in-game remains experimental.</p>
+<h2>5. Cross-platform conversion (experimental)</h2>
+<p>Use the file selected in step 1 as source. Choose an original destination ASAV or extracted PS5 chives.dat as template. Section IDs and decoded output are checked; a PS5 system container is not created.</p>
+<label for="victory-template">Destination template</label><input id="victory-template" type="file">
+<div class="actions"><button id="victory-compare" disabled>Compare formats</button><button id="victory-convert" disabled>Convert and download ASAV</button></div>
+<label for="victory-chives">Extract an ASAV from decrypted PS5 chives.dat</label><input id="victory-chives" type="file">
+<button id="victory-extract" disabled>Extract and download</button><pre id="victory-info"></pre></section>
 <p id="status" role="status" aria-live="polite"></p><pre id="report"></pre>
 <footer>ASAV support requires a separately supplied verified codec. Outer PS5 containers can be classified but not decrypted. <a href="/">Return to console editor</a></footer>
 </main></body></html>
