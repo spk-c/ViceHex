@@ -37,5 +37,3 @@ Local exported Xbox-format ASAV v2 editing and PS5-to-compatible-profile convers
 
 Windows x64, Linux x64 and macOS ARM64/x64 desktop previews. See docs/OFFLINE_FILES.md and docs/SAVE_RECOVERY.md.
 
-Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage).
-ViceHex is a modified version of Save Garage, not the official Save Garage. Modified by ViceHex on 2026-11-29. See LICENSE, NOTICE and CREDITS.md.
