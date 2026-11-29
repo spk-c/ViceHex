@@ -7,6 +7,9 @@
 - Keep curl response headers separate from response bodies; add offline regression coverage.
 - Consume bounded local POST bodies before returning 404 and reject oversized requests.
 - Reject malformed JSAV section tables before editing, synchronize detail-cache access, and add synthetic world/fog tests.
+- Add experimental existing bed-stash editing and filling already-existing empty checking boxes with corroborated money mirrors.
+- Refuse ambiguous, unregistered or incompatible layouts, combined experimental money edits and automatic copying of these edits between saves.
+- Add 14 synthetic money regression tests and eight additional browser checks.
 
 - Refine the editor into a compact workspace with a unified save selector and section navigation, clearer typography, restrained colours, and mobile layouts.
 - Retain all edit and risk semantics, add vertical keyboard navigation and preserve sidebar scroll position.

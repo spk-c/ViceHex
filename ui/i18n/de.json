@@ -1,4 +1,13 @@
 {
+"Bed stash": "Safehouse-Bargeld",
+"Bed stash (experimental)": "Safehouse-Bargeld (experimentell)",
+"Existing bed stash only, up to ${0}. Ownership and money mirrors must agree. Not yet tested by ViceHex on PS5.": "Nur vorhandenes Safehouse-Bargeld, bis ${0}. Zuordnung und Geldstatistiken müssen übereinstimmen. Noch nicht von ViceHex auf PS5 getestet.",
+"Existing bed stash editing is experimental. Other balances are read-only for this profile. Keep an untouched backup.": "Die Bearbeitung des Safehouse-Bargelds ist experimentell. Andere Guthaben sind in diesem Profil schreibgeschützt. Unveränderte Sicherung behalten.",
+"Read-only: money mirrors need further validation for this stash profile.": "Schreibgeschützt: Geldstatistiken dieses Profils müssen weiter geprüft werden.",
+"Existing empty checking account detected. Do not combine this edit with other money edits; missing accounts or bank upgrades are not created. Keep an untouched backup.": "Vorhandenes leeres Girokonto erkannt. Nicht mit anderen Geldänderungen kombinieren. Fehlende Konten und Bank-Upgrades werden nicht erstellt. Unveränderte Sicherung behalten.",
+"Existing empty checking account, up to ${0} in its existing boxes. Experimental; not PS5-tested by ViceHex.": "Vorhandenes leeres Girokonto, bis ${0} in seinen bestehenden Geldboxen. Experimentell; noch nicht von ViceHex auf PS5 getestet.",
+"Edit the existing bed stash on its own. Other money edits are disabled for this experimental profile.": "Vorhandenes Safehouse-Bargeld separat bearbeiten. Andere Geldänderungen sind für dieses experimentelle Profil deaktiviert.",
+"Fill the existing empty bank account on its own. This experimental edit does not create bank upgrades.": "Vorhandenes leeres Bankkonto separat befüllen. Diese experimentelle Änderung erstellt keine Bank-Upgrades.",
 "${0} of ${1}": "${0} von ${1}",
 "&offset=": "&offset=",
 "&path=": "&path=",

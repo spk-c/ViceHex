@@ -44,11 +44,11 @@ def _money(src, dst, changes, skipped):
     out = []
     for ch in changes or []:
         it = next((x for x in s_items if x['inv'] == ch.get('inv') and x['idx'] == ch.get('idx')), None)
-        if not it or it['kind'] == 'other':
+        if not it or it['kind'] in ('other', 'stash') or it.get('readOnly') or it.get('emptyAccount'):
             skipped.append({'part': 'money', 'label': _label(ch, 'Money'), 'why': 'not_found'})
             continue
         dt = next((x for x in d_items if x['kind'] == it['kind'] and x['inv'] == it['inv']), None)
-        if not dt:
+        if not dt or dt.get('readOnly') or dt.get('emptyAccount'):
             skipped.append({'part': 'money', 'label': _label(ch, 'Money'), 'why': 'not_in_save'})
             continue
         nc = {'inv': dt['inv'], 'idx': dt['idx'], 'value': dt['value'], 'newValue': int(round(ch['newValue'])),

@@ -101,6 +101,8 @@
     save_not_offered: 'That gun can’t be added to this character. Reload the page and try again.',
     save_cheats_layout: 'This save’s cheat lists don’t look the way ViceHex expects, so they are left alone.',
     save_read_only: 'That part of the save is read-only.',
+    save_empty_account_profile: 'Fill the existing empty bank account on its own. This experimental edit does not create bank upgrades.',
+    save_stash_profile: 'Edit the existing bed stash on its own. Other money edits are disabled for this experimental profile.',
     save_not_editable: 'Only numbers and true/false values can be changed.',
     save_bad_request: 'The edit didn’t match this save. Reload the page and try again.',
     no_change: 'Nothing changed. Edit a value first.',
@@ -565,7 +567,7 @@
 
   function moneySummary(s) {
     const get = k => (s.items || []).filter(x => x.kind === k).reduce((a, x) => a + x.value, 0);
-    const parts = [['bank', 'Bank'], ['savings', 'Family Savings'], ['cash', 'Cash']].filter(([k]) => (s.items || []).some(x => x.kind === k))
+    const parts = [['bank', 'Bank'], ['savings', 'Family Savings'], ['cash', 'Cash'], ['stash', 'Bed stash']].filter(([k]) => (s.items || []).some(x => x.kind === k))
       .map(([k, n]) => `${n} <span class="cash">$${nf.format(get(k))}</span>`);
     return parts.join(', ');
   }
@@ -783,20 +785,20 @@
   // and with thousands of them the game nearly froze whenever it paid (issue #21), so at most stackCap count.
   function panelMoney(s) {
     const items = (s.items || []).filter(x => x.kind !== 'other');
-    const name = x => ({bank: 'Bank account', savings: 'Family Savings', cash: 'Cash, ' + (x.inv === 0 ? 'Lucia' : 'Jason')})[x.kind];
+    const name = x => ({bank: 'Bank account', savings: 'Family Savings', stash: 'Bed stash (experimental)', cash: 'Cash, ' + (x.inv === 0 ? 'Lucia' : 'Jason')})[x.kind];
     // a bank already past its own boxes (versions 1.26 to 1.30 put the rest in extra stacks); stuck money has its own fix
     const over = x => x.kind === 'bank' && !(x.stuck > 0) && x.value > x.max;
     // Family Savings boxes an older version put under the bank raise BuckMe's limit even when empty (issue #19)
     const extra = x => x.kind === 'bank' && x.foreignBoxes > 0;
     const fixNote = x => !extra(x) ? '' : x.stuck > 0 ? ' It also takes those boxes out of the bank, so BuckMe’s limit is the game’s own again.'
       : ` BuckMe shows a limit $${nf.format(x.extraLimit)} higher than the game gives you, because an older version of ViceHex put Family Savings boxes under the bank. Fixing it takes those boxes out of the bank, so the limit is the game’s own again.`;
-    const help = x => ({bank: x.stuck > 0
+    const help = x => ({bank: x.emptyAccount ? `Existing empty checking account, up to $${nf.format(x.max)} in its existing boxes. Experimental; not PS5-tested by ViceHex.` : x.stuck > 0
                           ? `BuckMe shows $${nf.format(x.value)}, but $${nf.format(x.stuck)} of it sits in Family Savings boxes that an older version of ViceHex put under the bank, and the game can’t spend it. Moving it puts as much as fits, up to $${nf.format(x.max)}, in the bank’s own money boxes.`
                           : over(x)
                           ? `$${nf.format(x.value - x.max)} of the $${nf.format(x.value)} in the bank sits in extra stacks the game may not let you spend. Setting the bank to $${nf.format(x.max)} or less keeps everything spendable.`
                             + (x.stacks > (x.stackCap ?? 100) ? ' This many stacks can make the game nearly freeze when it pays.' : '')
                           : `Up to $${nf.format(x.max)}: what the bank’s own money boxes hold at this point in the story. Shops can spend all of it. The limit grows as the story goes on.`,
-                        savings: `Up to $${nf.format(x.max)}.`, cash: `Up to $${nf.format(x.max)}, the size of the wallet.`})[x.kind];
+                        savings: `Up to $${nf.format(x.max)}.`, stash: `Existing bed stash only, up to $${nf.format(x.max)}. Ownership and money mirrors must agree. Not yet tested by ViceHex on PS5.`, cash: `Up to $${nf.format(x.max)}, the size of the wallet.`})[x.kind];
     const stacksOpt = (x, key, on) => `<div class="stacks-opt">
         <div class="row"><label class="toggle small"><input type="checkbox" role="switch" data-stacks="${key}" data-max="${x.max}" data-max-stacks="${x.maxStacks}" ${on ? 'checked' : ''}><span class="track" aria-hidden="true"></span> Allow more than $${nf.format(x.max)} (experimental)</label>${riskTag('stacks')}</div>
         <span class="help">Up to $${nf.format(x.maxStacks)}. Amounts above $${nf.format(x.max)} go into extra stacks the game may not let you spend: a player couldn’t make a phone payment with them. ViceHex adds at most ${nf.format(x.stackCap ?? 100)} stacks: with thousands of them, the game nearly froze whenever it paid. Use it only if you’re fine with that.</span></div>`;
@@ -804,6 +806,7 @@
     const bank = items.find(x => x.kind === 'bank'), sav = items.find(x => x.kind === 'savings');
     const who = x => x.kind !== 'cash' ? '' : `<img class="av" src="art/${x.inv === 0 ? 'lucia' : 'jason'}-avatar-256.webp" alt="" width="256" height="256" decoding="async">`;
     const rows = items.map(x => {
+        if (x.readOnly) return `<div class="field"><div class="name">${esc(name(x))}<span class="help">Read-only: money mirrors need further validation for this stash profile.</span></div><div class="inputs"><strong class="cash fig">$${nf.format(x.value)}</strong></div></div>`;
         const key = `${x.inv}:${x.idx}`, exp = x.kind === 'bank' && x.maxStacks > x.max, on = exp && stacksOn(s.file, key), lim = on ? x.maxStacks : x.max;
         return `
         <div class="field${x.kind === 'cash' ? ' cashfield' : ''}" style="--tube: var(--vh-tube-${x.inv === 0 ? 'lucia' : 'jason'})"><div class="name">${who(x)}${esc(name(x))}<span class="help${over(x) || extra(x) ? ' warn' : ''}">${esc(help(x) + fixNote(x))}</span></div>
@@ -816,8 +819,8 @@
           ${exp ? stacksOpt(x, key, on) : ''}</div></div>`;
       }).join('');
     return `
-      <div class="group"><div class="section-head"><h2>Money</h2>${riskTag('tested')}
-        <p>Balances of 0 aren’t stored in the save, so they don’t show here. Get a little money in the game, save, and download again to edit them.</p></div>
+      <div class="group"><div class="section-head"><h2>Money</h2>${items.some(x => x.experimental) ? riskTag('experimental') : riskTag('tested')}
+        <p>${items.some(x => x.kind === 'stash') ? 'Existing bed stash editing is experimental. Other balances are read-only for this profile. Keep an untouched backup.' : items.some(x => x.emptyAccount) ? 'Existing empty checking account detected. Do not combine this edit with other money edits; missing accounts or bank upgrades are not created. Keep an untouched backup.' : 'Balances of 0 aren’t stored in the save, so they don’t show here. Get a little money in the game, save, and download again to edit them.'}</p></div>
       ${!items.length ? empty('This save has no money balances to edit.', 'cash')
         : bank || sav ? `<div class="money-top"><div class="bank-stack" aria-hidden="true">${bankFace(bank, sav, shown)}</div><div class="fields">${rows}</div></div>`
         : `<div class="fields">${rows}</div>`}</div>`;
@@ -1892,7 +1895,7 @@
       </div>`;
   }
 
-  const changeLabel = c => c.label || ({bank: 'Bank account', savings: 'Family Savings', cash: 'Cash'})[c.kind] || c.kind;
+  const changeLabel = c => c.label || ({bank: 'Bank account', savings: 'Family Savings', cash: 'Cash', stash: 'Bed stash'})[c.kind] || c.kind;
   // a saved save's changes (slot.changes) as the Send back step lists them: the engine names each cheat it unlocked
   // ("Cheat unlocked: Drunk", docs/API.md), up to 61 lines, so those are one line with their count
   const CHEAT_LINES = [['Cheat unlocked: ', 'Cheats unlocked'], ['Cheat tracker completed: ', 'Cheat trackers completed']];

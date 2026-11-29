@@ -11,6 +11,16 @@ This is a public, community-driven roadmap, not a delivery guarantee. ViceHex ta
 - [x] Cross-platform source tests and HTTP regression tests.
 - [x] Public project website and installation documentation.
 
+## Advanced editor roadmap
+
+- [x] Experimental existing bed stash and existing empty checking-account support in current source (synthetic tests only).
+- [ ] PS5 validation for both experimental money profiles; verify spending, save and reload.
+- [ ] Research actual checking limit upgrades and missing account/wallet creation (do not use Family Savings boxes as checking funds).
+- [ ] Inventory: validate new ammo/consumable/tool entries and capacity rules.
+- [ ] Vehicle editor: identify the record checksum and validate model, repair, fuel, plates and storage edits.
+- [ ] Character customization: validate wardrobe, hairstyle and appearance entries.
+- [ ] World editor: validate spawn coordinates and gang-heat state across save/reload.
+
 ## Next: reliability
 
 - [ ] Verify a complete backup, edit, encrypt and restore cycle on an owned PS5.
