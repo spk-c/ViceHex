@@ -773,7 +773,7 @@
   const worldKey = w => stable(w || {});
   const gunsKey = g => stable(Object.fromEntries(Object.entries(g || {}).filter(([, v]) => (v || []).length).map(([k, v]) => [k, [...v].sort()])));
   const norm = e => JSON.stringify(['money', 'ammo', 'stats'].map(k => (e?.[k] || []).map(c => [c.inv, c.idx, c.group, c.row, c.newValue]).sort())) + worldKey(e?.world)
-    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights]).sort());
+    + JSON.stringify((e?.raw || []).map(c => [rawKey(c.section, c.path), c.newValue]).sort()) + worldKey(e?.completion) + gunsKey(e?.guns) + JSON.stringify((e?.vehicles || []).map(c => [c.row, c.id, c.crc, c.newValue, !!c.repairLights, !!c.resetCondition, !!c.resetNormalized]).sort());
   const dirty = s => norm(draftList(draftOf(s.file))) !== norm(s.applied);
 
   // a numeric input cell. kind: money|ammo|stat; init = value shown in the field
@@ -926,7 +926,7 @@
           }).join('')}`}</div>`).join('')}</div>`;
   }
 
-  // A dedicated vehicle editor. Only validated plate fields and light reset are writable;
+  // Vehicle edits require a recognized format and the original record ID/CRC.
   // the source record ID and CRC are required for every edit.
   function panelVehicles(s, report) {
     const rows = report?.records || [];
@@ -934,7 +934,7 @@
     const writable = rows.filter(r => r.editable).length;
     const d = draftOf(s.file).vehicles || {};
     return `<div class="section-head"><h2>Vehicle editor</h2>${riskTag('experimental')}
-      <p>Inspect vehicle records, edit license plates and experimentally reset observed light-state values. Model changes, tuning, fuel and other repairs remain read-only. Keep an untouched backup. Initial PS5 success reported for both edits; save/reload persistence is unverified.</p></div>
+      <p>Edit plates and test vehicle-state resets separately. Plate and light edits have reported PS5 success. Condition reset and the fuel candidate are unverified experiments. Keep an untouched backup.</p></div>
       ${rows.length ? `<p class="note">${nf.format(rows.length)} vehicle records · ${nf.format(valid)} valid CRC32 · ${nf.format(writable)} editable plates</p>
         <div class="vehicle-grid">${rows.map(r => {
           const label = r.label || r.model || (r.modelHash ? 'Model 0x' + r.modelHash : 'Unknown vehicle');
@@ -944,6 +944,8 @@
             ${r.editable ? `<label class="vehicle-plate-label">License plate<input class="vehicle-plate" data-plate="${r.row}" type="text" maxlength="8" value="${esc(current)}" autocomplete="off" spellcheck="false" aria-invalid="false" ${running() ? 'disabled' : ''}></label>
             <span class="was" data-plate-was="${r.row}">${draft && draft.newValue !== r.plate ? 'was ' + esc(r.plate) : ''}</span><p class="note">1–8 uppercase letters, digits or spaces; at least one letter.</p>` : `<div class="vehicle-plate-read"><span>License plate</span><strong data-no-i18n>${esc(r.plate || '–')}</strong></div><p class="note">Read-only plate field</p>`}
             ${r.repairable ? `<label class="vehicle-repair"><input type="checkbox" data-repair-lights="${r.row}" ${draft?.repairLights ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental light repair <small>Reset ${nf.format(r.lightCandidates)} existing light-state values to an observed reference of 4.0. Initial PS5 success reported; persistence unverified.</small></span></label>` : ''}
+            ${r.conditionResettable ? `<label class="vehicle-repair"><input type="checkbox" data-vehicle-reset="resetCondition" data-vehicle-row="${r.row}" ${draft?.resetCondition ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental full condition reset <small>Replace blocks 2, 3, 4, 8 and 9 with the observed empty profile. May affect more than damage. Not PS5-tested.</small></span></label>` : ''}
+            ${r.normalizedResettable ? `<label class="vehicle-repair"><input type="checkbox" data-vehicle-reset="resetNormalized" data-vehicle-row="${r.row}" ${draft?.resetNormalized ? 'checked' : ''} ${running() ? 'disabled' : ''}><span>Experimental fuel candidate <small>Block 5 normalized value: ${nf.format(r.normalizedState)} → 1.0. Fuel meaning not confirmed. Test separately.</small></span></label>` : ''}
             ${r.layout ? `<details class="vehicle-inspector"><summary>Vehicle structure</summary><p class="note" data-no-i18n>${esc(r.layout)} · ${nf.format(r.partCount)} component hashes · ${r.blocks.map(b=>b.tag + ':' + b.bytes).join(' / ')}</p>
               ${r.states?.length ? `<p class="note">Stored component values, not verified health or fuel levels.</p><div class="inventory-scroll"><table class="raw"><thead><tr><th>Component</th><th>Stored value</th></tr></thead><tbody>${r.states.map(x=>`<tr><td data-no-i18n>${esc(x.name || '0x'+x.hash)}</td><td>${esc(String(Math.round(x.value*10000)/10000))}</td></tr>`).join('')}</tbody></table></div>` : ''}</details>` : ''}
           </article>`;
@@ -960,19 +962,21 @@
     const value = el.value.trimEnd();
     const ok = /^[A-Z0-9 ]{1,8}$/.test(value) && /[A-Z]/.test(value) && value.length <= 8;
     el.setAttribute('aria-invalid', String(!ok));
-    const repair = !!d.vehicles[row.row]?.repairLights;
-    setVehicleDraft(d, row, ok ? value : row.plate, repair);
+    const prior = d.vehicles[row.row] || {};
+    setVehicleDraft(d, row, ok ? value : row.plate, prior);
     const was = $("[data-plate-was='" + row.row + "']");
     if (was) was.textContent = ok && value !== row.plate ? 'was ' + row.plate : '';
     el.classList.toggle('changed', ok && value !== row.plate);
     renderPending(); renderCounts();
   }
 
-  function setVehicleDraft(d, row, value, repair) {
+  function setVehicleDraft(d, row, value, flags) {
     d.vehicles ||= {};
-    if (value === row.plate && !repair) delete d.vehicles[row.row];
+    const repair = !!flags.repairLights, condition = !!flags.resetCondition, normalized = !!flags.resetNormalized;
+    if (value === row.plate && !repair && !condition && !normalized) delete d.vehicles[row.row];
     else d.vehicles[row.row] = {row: row.row, id: row.id, crc: row.crc, value: row.plate,
-      newValue: value, repairLights: repair, label: 'License plate (' + (row.label || row.id) + ')'};
+      newValue: value, repairLights: repair, resetCondition: condition, resetNormalized: normalized,
+      label: 'License plate (' + (row.label || row.id) + ')'};
   }
   function onRepairLights(el) {
     const s = slotOf(S.slot);
@@ -980,7 +984,22 @@
     const row = S.detail[s.file]?.vehicles?.records.find(r => String(r.row) === el.dataset.repairLights);
     if (!row?.repairable) return;
     const d = draftOf(s.file);
-    setVehicleDraft(d, row, d.vehicles?.[row.row]?.newValue ?? row.plate, el.checked);
+    setVehicleReset(s, d, row, 'repairLights', el.checked);
+  }
+  function onVehicleReset(el) {
+    const s = slotOf(S.slot);
+    if (!s) return;
+    const row = S.detail[s.file]?.vehicles?.records.find(r => String(r.row) === el.dataset.vehicleRow);
+    const flag = el.dataset.vehicleReset;
+    if (!row || !(flag === 'resetCondition' && row.conditionResettable || flag === 'resetNormalized' && row.normalizedResettable)) return;
+    setVehicleReset(s, draftOf(s.file), row, flag, el.checked);
+  }
+  function setVehicleReset(s, d, row, flag, checked) {
+    const prior = d.vehicles?.[row.row] || {};
+    const flags = checked ? {[flag]:true} : {...prior,[flag]:false};
+    setVehicleDraft(d, row, prior.newValue ?? row.plate, flags);
+    for (const input of document.querySelectorAll('[data-vehicle-row="'+row.row+'"],[data-repair-lights="'+row.row+'"]'))
+      input.checked = !!d.vehicles?.[row.row]?.[input.dataset.vehicleReset || 'repairLights'];
     renderPending(); renderCounts();
   }
 
@@ -2227,7 +2246,7 @@
       ...cheatReview(cp.cheats, S.comp[s.file]?.cheats)].filter(Boolean);
     const gunList = Object.entries(d.guns || {}).filter(([, v]) => (v || []).length)
       .map(([k, v]) => ({label: `Guns added (${k === 'lucia' ? 'Lucia' : 'Jason'})`, value: '', newValue: v.length}));
-    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null].filter(Boolean)), ...compList];
+    const list = [...Object.values(d.money), ...Object.values(d.ammo), ...gunList, ...Object.values(d.stats), ...worldList, ...Object.values(d.raw || {}), ...Object.values(d.vehicles || {}).flatMap(c => [c.newValue !== c.value ? c : null, c.repairLights ? {label: 'Experimental light repair', value: 'stored light values', newValue: '4.0'} : null, c.resetCondition ? {label:'Experimental full condition reset',value:'stored blocks',newValue:'empty profile'} : null, c.resetNormalized ? {label:'Experimental fuel candidate',value:'block 5 scalar',newValue:'1.0'} : null].filter(Boolean)), ...compList];
     const html = !n && s.modified && !isDirty
       ? `<div class="sum"><span id="pending-title">Edits waiting to be sent</span><small><span data-no-i18n>${esc(missionName(s))}.</span> ${st.offlineOnly ? 'Download your verified copy or undo edits on the Export step.' : 'They were saved earlier. Send them to the PS5, or undo them on the Send back step.'}</small></div>
          <div class="row"><button class="btn primary" data-act="go" data-view="send">${ic('send', 1)}${st.offlineOnly ? 'Go to export' : 'Go to send back'}</button></div>`
@@ -2742,6 +2761,7 @@
     const el = e.target;
     if (el.dataset.gun && el.type === 'checkbox') onGun(el);
     if (el.dataset.repairLights !== undefined && el.type === 'checkbox') onRepairLights(el);
+    if (el.dataset.vehicleReset && el.type === 'checkbox') onVehicleReset(el);
     if (el.id === 'cheat-flag') onCheatFlag(el);
     if (el.dataset.stacks && el.type === 'checkbox') onStacks(el);
     if (el.dataset.edit && el.type === 'checkbox') onEdit(el);

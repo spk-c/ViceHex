@@ -28,14 +28,16 @@ window.addEventListener('DOMContentLoaded',()=>{
     if(phase===0){
       assert(!!query('.overview .char'),'overview rendered');
       assert([...document.querySelectorAll('.char-art img')].every(i=>i.complete&&i.naturalWidth>0),'portraits loaded');
-    }else if(profile==='vehicle'){
+    }else if(profile.startsWith('vehicle')){
       assert(query('#tab-vehicles')?.getAttribute('aria-selected')==='true','vehicles selected');
       assert(query('[data-plate="0"]')?.value==='VICEHEX','plate draft set');
       assert(document.querySelectorAll('[data-plate]').length===1,'unsupported record read-only');
       assert(query('#pending')&&!query('#pending').hidden,'pending review shown');
-      assert(query('[data-repair-lights="0"]')?.checked,'light reset draft selected');
+      assert(query('[data-repair-lights="0"]')?.checked===(profile==='vehicle'),'light reset exclusive');
+      assert(query('[data-vehicle-reset="resetCondition"]')?.checked===(profile==='vehicle-condition'),'condition reset exclusive');
+      assert(query('[data-vehicle-reset="resetNormalized"]')?.checked===(profile==='vehicle-fuel'),'fuel candidate exclusive');
       assert(query('.vehicle-inspector')?.textContent.includes('headlight_l'),'stored components shown');
-      assert(query('#pending .review')?.textContent.includes('Experimental light repair'),'repair listed in review');
+      assert(query('#pending .review')?.textContent.includes(profile==='vehicle-condition'?'Experimental full condition reset':profile==='vehicle-fuel'?'Experimental fuel candidate':'Experimental light repair'),'selected reset listed in review');
       assert(query('.section-head .risk.caution'),'experimental warning visible');
     }else if(profile==='missing-ammo'){
       assert(query('#tab-ammo')?.getAttribute('aria-selected')==='true','ammo selected');
@@ -81,7 +83,7 @@ def main():
         page = root / 'ui/index.html'
         page.write_text(page.read_text(encoding='utf-8').replace('</head>', MOCK + CHECK + '</head>'), encoding='utf-8')
         for width, height in ((1440, 1000), (1024, 768), (390, 844), (360, 800)):
-            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle')):
+            for phase, profile in ((0,'normal'), (2,'normal'), (2,'stash'), (2,'empty-bank'), (2,'missing-ammo'), (2,'vehicle'),(2,'vehicle-condition'),(2,'vehicle-fuel')):
                 run = subprocess.run([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
                                       '--allow-file-access-from-files', f'--window-size={width},{height}',
                                       '--virtual-time-budget=3000', '--dump-dom', page.as_uri() + f'?phase={phase}&profile={profile}'],
