@@ -8,7 +8,7 @@
   <strong>Edit GTA VI story saves on PS5, Xbox, VIctory and Whiplash. Transfer your GTA VI story progress from PS5 to VIctory on PC with the local save converter.</strong>
 </p>
 
-<p align="center"><a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a></p>
+<p align="center"><a href="https://spk-c.github.io/ViceHex/">Project website</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="https://www.youtube.com/watch?v=IYTdI7sJV00">Watch trailer</a></p>
 
 <p align="center">
   <a href="https://github.com/spk-c/ViceHex/releases"><img alt="Downloads and releases" src="https://img.shields.io/github/v/release/spk-c/ViceHex?include_prereleases&label=download"></a>
@@ -33,6 +33,14 @@
 > **[v1.39.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.39.0):** Local presets, inventory transfers, expanded weapon and wardrobe editing, Xbox ASAV v2 editing, VIctory / Whiplash profile tools and the one-step PS5 converter. The maintainer reported successfully loading a converted PS5 story save in VIctory. Compatibility with other builds and the reverse direction remains unverified. Keep untouched original backups.
 
 If ViceHex helped you, consider [starring the repository](https://github.com/spk-c/ViceHex) to support its open-source development.
+
+## Watch the launch trailer
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=IYTdI7sJV00"><img src="assets/social-preview.png" alt="Watch the ViceHex GTA VI save editor and converter launch trailer on YouTube" width="640"></a>
+</p>
+
+<p align="center"><a href="https://www.youtube.com/watch?v=IYTdI7sJV00"><strong>▶ Watch the ViceHex launch trailer on YouTube</strong></a></p>
 
 ## Quick guides
 

@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build_out" / "website"
-FILES = ["index.html", "style.css", "robots.txt", "sitemap.xml",
+FILES = ["index.html", "style.css", "robots.txt", "sitemap.xml", "trailer.js",
          "gta-6-ps5-save-editor.html",
          "gta-6-ps5-to-pc-save-converter.html",
          "gta-6-xbox-save-editor.html",
