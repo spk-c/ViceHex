@@ -32,6 +32,17 @@
 
 > **[v1.39.0 Public Beta](https://github.com/spk-c/ViceHex/releases/tag/v1.39.0):** Local presets, inventory transfers, expanded weapon and wardrobe editing, Xbox ASAV v2 editing, VIctory / Whiplash profile tools and the one-step PS5 converter. The maintainer reported successfully loading a converted PS5 story save in VIctory. Compatibility with other builds and the reverse direction remains unverified. Keep untouched original backups.
 
+If ViceHex helped you, consider [starring the repository](https://github.com/spk-c/ViceHex) to support its open-source development.
+
+## Quick guides
+
+- [GTA 6 PS5 Save Editor – No Jailbreak](https://spk-c.github.io/ViceHex/gta-6-ps5-save-editor.html)
+- [GTA 6 PS5 to PC Save Converter for VIctory](https://spk-c.github.io/ViceHex/gta-6-ps5-to-pc-save-converter.html)
+- [GTA 6 Xbox Save Editor – Local ASAV Files](https://spk-c.github.io/ViceHex/gta-6-xbox-save-editor.html)
+- [GTA 6 Whiplash Save Editor & Profile Converter](https://spk-c.github.io/ViceHex/gta-6-whiplash-save-editor.html)
+- [GTA 6 Offline Save Editor – JSAV & ASAV](https://spk-c.github.io/ViceHex/gta-6-offline-save-editor.html)
+- [GTA 6 Money Editor – Story Mode Save Editing](https://spk-c.github.io/ViceHex/gta-6-money-editor.html)
+
 ## Supported saves
 
 | Save source | Editing | PS5-to-target conversion |
